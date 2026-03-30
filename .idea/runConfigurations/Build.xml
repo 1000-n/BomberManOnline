@@ -1,8 +1,14 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Build" type="MavenRunConfiguration" factoryName="Maven">
+  <configuration default="false" name="Build All" type="MavenRunConfiguration" factoryName="Maven">
     <MavenSettings>
       <option name="workingDirPath" value="$PROJECT_DIR$" />
-      <option name="goals" value="compile" />
+      <option name="goals">
+        <list>
+          <option value="clean" />
+          <option value="install" />
+          <option value=" -DskipTests" />
+        </list>
+      </option>
     </MavenSettings>
     <method v="2" />
   </configuration>

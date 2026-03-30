@@ -2,8 +2,11 @@
   <configuration default="false" name="Client" type="MavenRunConfiguration" factoryName="Maven">
     <MavenSettings>
       <option name="workingDirPath" value="$PROJECT_DIR$/client" />
-      <option name="goals" value="compile javafx:run" />
-      <option name="resolveToWorkspace" value="true" />
+      <option name="goals">
+        <list>
+          <option value="javafx:run" />
+        </list>
+      </option>
     </MavenSettings>
     <method v="2" />
   </configuration>
