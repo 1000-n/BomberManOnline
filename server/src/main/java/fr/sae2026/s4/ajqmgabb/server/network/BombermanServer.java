@@ -1,0 +1,75 @@
+package fr.sae2026.s4.ajqmgabb.server.network;
+
+import fr.sae2026.s4.ajqmgabb.common.utils.logger.Logger;
+import fr.sae2026.s4.ajqmgabb.server.lobby.Lobby;
+import fr.sae2026.s4.ajqmgabb.server.lobby.LobbyManager;
+
+import java.io.IOException;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Boucle d'acceptation des connexions TCP.
+ * Crée un ClientHandler par client et maintient la liste thread-safe.
+ */
+public class BombermanServer {
+
+    private final int                 port;
+    private ServerSocket              serverSocket;
+    private final List<ClientHandler> clients      = Collections.synchronizedList(new ArrayList<>());
+    private final LobbyManager        lobbyManager = new LobbyManager();
+    private volatile boolean          isRunning    = true;
+
+    public BombermanServer(int port) {
+        this.port = port;
+    }
+
+    public void start() {
+        try {
+            serverSocket = new ServerSocket(port);
+            Logger.getInstance().info("Serveur lancé sur le port " + port);
+
+            while (isRunning) {
+                Socket socket = serverSocket.accept();
+                Logger.getInstance().info("Nouveau client : " + socket.getInetAddress());
+                ClientHandler handler = new ClientHandler(socket, this);
+                clients.add(handler);
+                handler.start();
+            }
+        } catch (IOException e) {
+            if (isRunning) Logger.getInstance().error("Erreur serveur : " + e.getMessage());
+        } finally {
+            stop();
+        }
+    }
+
+    /**
+     * Appelé par ClientHandler à la déconnexion.
+     * Retire le client et le sort de son salon.
+     */
+    public void removeClient(ClientHandler handler) {
+        clients.remove(handler);
+        if (handler.getLobbyId() != null) {
+            Lobby lobby = lobbyManager.getLobby(handler.getLobbyId());
+            if (lobby != null) {
+                lobby.removePlayer(handler);
+                if (lobby.getPlayerCount() == 0) {
+                    lobbyManager.removeLobby(lobby.getId());
+                    Logger.getInstance().info("Salon supprimé (vide) : " + lobby.getName());
+                } else {
+                    lobby.broadcast(lobby.buildUpdateMessage());
+                }
+            }
+        }
+    }
+
+    public LobbyManager getLobbyManager() { return lobbyManager; }
+
+    public void stop() {
+        isRunning = false;
+        try { if (serverSocket != null) serverSocket.close(); } catch (IOException ignored) {}
+    }
+}
