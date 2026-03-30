@@ -39,7 +39,7 @@ public class PlayerReadyCommand implements MessageCommand {
     }
 
     private void sendGameInit(Lobby lobby) {
-        Maze             maze    = new DFSMazeFactory().create(MAZE_SIZE, MAZE_SIZE);
+        Maze             maze    = new DFSMazeFactory().create(MAZE_SIZE, MAZE_SIZE, 4);
         List<ClientHandler> players = lobby.getPlayers();
 
         // Sérialisation de la carte (row-major, 1 octet = ordinal CellType)
