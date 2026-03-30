@@ -3,6 +3,7 @@ package fr.sae2026.s4.ajqmgabb.client.controllers;
 import fr.sae2026.s4.ajqmgabb.client.App;
 import fr.sae2026.s4.ajqmgabb.client.network.NetworkManager;
 import fr.sae2026.s4.ajqmgabb.client.network.NetworkObserver;
+import fr.sae2026.s4.ajqmgabb.common.network.ConnectMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.Message;
 import fr.sae2026.s4.ajqmgabb.common.network.LobbyListMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.LobbyListMessage.LobbyEntry;
@@ -11,13 +12,19 @@ import fr.sae2026.s4.ajqmgabb.common.network.LobbyUpdateMessage;
 
 import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.scene.control.Alert;
 import javafx.scene.control.ListView;
+import javafx.scene.control.TextInputDialog;
 import javafx.scene.input.MouseEvent;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 public class LobbyListController implements NetworkObserver {
+
+    private static final String DEFAULT_HOST = "localhost";
+    private static final int    DEFAULT_PORT = 5555;
 
     @FXML private ListView<String> lobbyListView;
     private Map<String, String> lobbyIdMap = new HashMap<>();
@@ -26,6 +33,45 @@ public class LobbyListController implements NetworkObserver {
     public void initialize() {
         NetworkManager.getInstance().addObserver(this);
         lobbyListView.setOnMouseClicked(this::handleLobbySelection);
+
+        if (!NetworkManager.getInstance().isConnected()) {
+            connectToServer();
+        }
+    }
+
+    private void connectToServer() {
+        TextInputDialog dialog = new TextInputDialog(System.getProperty("user.name", "Joueur"));
+        dialog.setTitle("Connexion au serveur");
+        dialog.setHeaderText("Serveur : " + DEFAULT_HOST + ":" + DEFAULT_PORT);
+        dialog.setContentText("Votre pseudo :");
+
+        Optional<String> result = dialog.showAndWait();
+        if (result.isEmpty() || result.get().isBlank()) {
+            // Annulation → retour au menu
+            try { App.setRoot("MainMenu"); } catch (IOException ignored) {}
+            return;
+        }
+
+        String pseudo = result.get().trim();
+
+        // Connexion dans un thread background (opération bloquante)
+        Thread t = new Thread(() -> {
+            try {
+                NetworkManager.getInstance().connect(DEFAULT_HOST, DEFAULT_PORT);
+                NetworkManager.getInstance().send(new ConnectMessage(pseudo));
+            } catch (IOException e) {
+                Platform.runLater(() -> {
+                    Alert alert = new Alert(Alert.AlertType.ERROR);
+                    alert.setTitle("Erreur de connexion");
+                    alert.setHeaderText("Impossible de joindre le serveur");
+                    alert.setContentText(DEFAULT_HOST + ":" + DEFAULT_PORT + "\n" + e.getMessage());
+                    alert.showAndWait();
+                    try { App.setRoot("MainMenu"); } catch (IOException ignored) {}
+                });
+            }
+        }, "connect-thread");
+        t.setDaemon(true);
+        t.start();
     }
 
     @Override
