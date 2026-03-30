@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Server" type="MavenRunConfiguration" factoryName="Maven">
+    <MavenSettings>
+      <option name="workingDirPath" value="$PROJECT_DIR$/server" />
+      <option name="goals" value="compile exec:java" />
+    </MavenSettings>
+    <method v="2" />
+  </configuration>
+</component>
