@@ -2,6 +2,8 @@ package fr.sae2026.s4.ajqmgabb.client;
 
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -17,10 +19,10 @@ import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 import fr.sae2026.s4.ajqmgabb.common.model.factory.DFSMazeFactory;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Version locale jouable — vérifie les mécaniques en conditions réelles.
@@ -28,6 +30,9 @@ import java.util.Set;
  */
 public class App extends Application {
 
+    private static Scene scene;
+    private static Stage mainStage;
+    private static App instance;
     private static final int TILE = 40;
 
     // --- État du jeu ---
@@ -44,19 +49,48 @@ public class App extends Application {
     private static final long BOMB_COOLDOWN_NS = 300000000L; // 300 ms
 
     @Override
-    public void start(Stage stage) {
-        maze   = new DFSMazeFactory().create(11, 11);
-        player = new Player(1, 1, 1);
+    public void start(Stage stage) throws IOException {
+        instance = this;
+        mainStage = stage;
+        scene = new Scene(loadFXML("MainMenu"), 600, 400);
+        stage.setTitle("Bomberman - Launcher");
+        stage.setScene(scene);
+        stage.setResizable(false);
+        stage.show();
+    }
 
+    public static void setRoot(String fxml) throws IOException {
+        scene.setRoot(loadFXML(fxml));
+        mainStage.setWidth(600);
+        mainStage.setHeight(400);
+    }
+
+    private static Parent loadFXML(String fxml) throws IOException {
+        FXMLLoader fxmlLoader = new FXMLLoader(App.class.getResource(fxml + ".fxml"));
+        return fxmlLoader.load();
+    }
+
+    public static void launchLocalGame(int width, int height) {
+        if (instance != null) {
+            instance.initGameLoop(width, height);
+        }
+    }
+
+    private void initGameLoop(int width, int height) {
+        maze   = new DFSMazeFactory().create(width, height);
+        player = new Player(1, 1, 1);
+        bombs.clear();
+        explosions.clear();
+        pressed.clear();
         int canvasW = maze.getWidth()  * TILE;
         int canvasH = maze.getHeight() * TILE + 50; // 50 px de HUD
-
         Canvas canvas = new Canvas(canvasW, canvasH);
-
-        Scene scene = new Scene(new VBox(canvas));
+        scene.setRoot(new VBox(canvas));
+        mainStage.setWidth(canvasW);
+        mainStage.setHeight(canvasH + 30);
+        mainStage.setTitle("Bomberman — Flèches : déplacer | Espace : bombe");
         scene.setOnKeyPressed(e  -> pressed.add(e.getCode()));
         scene.setOnKeyReleased(e -> pressed.remove(e.getCode()));
-
         new AnimationTimer() {
             @Override
             public void handle(long now) {
@@ -64,11 +98,6 @@ public class App extends Application {
                 render(canvas.getGraphicsContext2D());
             }
         }.start();
-
-        stage.setTitle("Bomberman — Flèches : déplacer | Espace : bombe");
-        stage.setScene(scene);
-        stage.setResizable(false);
-        stage.show();
     }
 
     // -----------------------------------------------------------------------
