@@ -10,49 +10,54 @@
 
 | Module | État | Responsable |
 |---|---|---|
-| `common` — Modèle | non commencé | — |
-| `common` — Protocole binaire | non commencé | — |
-| `common` — DTOs | non commencé | — |
-| `common` — Logger | non commencé | — |
-| `common` — Génération labyrinthe | non commencé | — |
-| `server` — Socket / ClientHandler | non commencé | — |
-| `server` — Lobbies | non commencé | — |
-| `server` — Boucle de jeu | non commencé | — |
+| `common` — Modèle | **base faite** (`Cell`, `Maze`, `Player`, `Bomb`, `Explosion`) | — |
+| `common` — Protocole binaire | **fait** (15 classes Message + sérialisation Java) | — |
+| `common` — DTOs | **fait** (`LobbyInfoDTO`, `PlayerDTO`, `GameInitDTO`, `GameStateDTO`) | — |
+| `common` — Logger | **fait** (Singleton + Chaîne de responsabilité) | — |
+| `common` — Génération labyrinthe | **fait** (DFS + Kruskal + MazeFactory) | — |
+| `server` — Socket / ClientHandler | **base faite** | — |
+| `server` — Lobbies | **base faite** (`Lobby`, `LobbyManager`) | — |
+| `server` — Boucle de jeu | **stub fait** (`GameSession` à compléter) | — |
 | `server` — IA | non commencé | — |
-| `client` — NetworkManager | non commencé | — |
-| `client` — Vues FXML | non commencé | — |
-| `client` — Animations / Canvas | non commencé | — |
-| `client` — Threshold | non commencé | — |
+| `client` — NetworkManager | **fait** (Singleton + Observateur) | — |
+| `client` — Vues FXML | **fait** (3 vues : lobby-list, lobby-room, game) | — |
+| `client` — Animations / Canvas | **stub fait** (`PlayerView`, `BombView`, `GameController`) | — |
+| `client` — Threshold | **fait** (dans `PlayerView.interpolatePosition()`) | — |
 
 ---
 
 ## Décisions d'architecture
 
 ### Décisions prises
-*(Ajouter ici les décisions validées par l'équipe)*
 
 - **Groupe Maven** : `fr.sae2026.s4.ajqmgabb`
 - **Structure** : projet Maven multi-modules (`common`, `server`, `client`)
-- **Java** : version 26 (configurée dans `pom.xml`)
+- **Java** : version 21 (downgrade depuis 26 pour compatibilité JavaFX 23)
+- **JavaFX** : version 23.0.1 (via `javafx-maven-plugin 0.0.8`)
+- **Sérialisation** : `ObjectOutputStream` / `ObjectInputStream` Java natif (binaire)
+- **Port TCP** : `8080` (constante `Server.PORT`)
+- **FPS boucle de jeu** : 60 itérations/seconde, broadcast tous les 2 frames
+- **Nombre max de joueurs/salon** : 4 (configurable dans `LobbyManager`)
+- **Salons par défaut** : 5 salons créés au démarrage du serveur (Arena-0 à Arena-4)
+- **MVC** : Model = `common/model` + `client/model`, View = FXML, Controller = `client/controller` + commandes serveur
 
 ### Décisions en attente
-- Format de sérialisation binaire : `ObjectOutputStream` natif Java ou format custom ?
-- Port TCP par défaut du serveur ?
 - Taille de grille par défaut (mode hors ligne) ?
-- Nombre max de joueurs par salon ?
+- Nombre de points de vie par défaut ?
+- Timer de bombe par défaut (ms) ?
 
 ---
 
 ## Patterns — Décisions finales
 
-| Pattern | Classe(s) cible(s) | Décidé ? |
+| Pattern | Classe(s) implémentées | Fichier(s) |
 |---|---|---|
-| Singleton | `Logger`, `NetworkManager` | oui (sujet) |
-| Fabrique | `MazeFactory` | oui (sujet) |
-| Observateur | `NetworkManager` → contrôleurs | oui (sujet) |
-| Commande | Routage messages serveur | oui (sujet) |
-| Chaîne de responsabilité | `Logger` (fichiers) | oui (extension) |
-| Décorateur | Entités client vs serveur | à confirmer |
+| Singleton | `Logger`, `NetworkManager` | `common/logger/Logger.java`, `client/network/NetworkManager.java` |
+| Fabrique | `MazeFactory` | `common/maze/MazeFactory.java` |
+| Observateur | `NetworkManager` → contrôleurs | `client/network/MessageListener.java` (interface) |
+| Commande | `CommandRegistry` + commandes | `server/command/` |
+| Chaîne de responsabilité | `LogHandler` → `ConsoleLogHandler` → `FileLogHandler` | `common/logger/` |
+| Décorateur | `PlayerView`, `BombView` (wrappent le modèle commun) | `client/model/` |
 
 ---
 
