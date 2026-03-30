@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.canvas.Canvas?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<!--
+    Vue : Terrain de jeu
+    Contrôleur : GameController
+    Le rendu se fait entièrement sur le Canvas via GraphicsContext.
+-->
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="fr.sae2026.s4.ajqmgabb.client.controller.GameController"
+            style="-fx-background-color: #1e1e2e;">
+
+    <!-- Canvas de jeu (centre) -->
+    <center>
+        <StackPane>
+            <Canvas fx:id="gameCanvas" width="700" height="560"/>
+        </StackPane>
+    </center>
+
+    <!-- HUD droite : infos joueur + chat -->
+    <right>
+        <VBox spacing="10" prefWidth="200" style="-fx-padding: 12px; -fx-background-color: #181825;">
+            <Label text="Statut" style="-fx-font-weight: bold; -fx-text-fill: white;"/>
+
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Label text="❤" style="-fx-text-fill: #f38ba8;"/>
+                <Label fx:id="hpLabel" text="3" style="-fx-text-fill: white;"/>
+            </HBox>
+
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Label text="💣" style="-fx-text-fill: #fab387;"/>
+                <Label fx:id="bombLabel" text="3" style="-fx-text-fill: white;"/>
+            </HBox>
+
+            <Separator/>
+
+            <Label text="Chat" style="-fx-font-weight: bold; -fx-text-fill: white;"/>
+            <TextArea fx:id="chatArea" editable="false" wrapText="true"
+                      VBox.vgrow="ALWAYS" prefHeight="250"
+                      style="-fx-control-inner-background: #313244; -fx-text-fill: white;"/>
+            <HBox spacing="6">
+                <TextField fx:id="chatInput" promptText="Message…" HBox.hgrow="ALWAYS"
+                           onAction="#onSendChat"
+                           style="-fx-background-color: #313244; -fx-text-fill: white;"/>
+                <Button text="→" onAction="#onSendChat"/>
+            </HBox>
+        </VBox>
+    </right>
+
+    <!-- Bas : rappel des contrôles -->
+    <bottom>
+        <Label text="ZQSD / Flèches = se déplacer   |   ESPACE = poser une bombe"
+               style="-fx-padding: 6px; -fx-text-fill: #6c7086; -fx-font-size: 11px;"/>
+    </bottom>
+</BorderPane>

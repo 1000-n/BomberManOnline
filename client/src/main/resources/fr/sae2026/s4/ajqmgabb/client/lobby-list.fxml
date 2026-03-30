@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<!--
+    Vue : Liste des salons disponibles
+    Contrôleur : LobbyListController
+-->
+<VBox spacing="12" xmlns="http://javafx.com/javafx"
+      xmlns:fx="http://javafx.com/fxml"
+      fx:controller="fr.sae2026.s4.ajqmgabb.client.controller.LobbyListController"
+      prefWidth="800" prefHeight="600">
+    <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
+
+    <Label text="Bomberman — Connexion" style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
+
+    <!-- Pseudo + bouton connexion -->
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <Label text="Pseudo :"/>
+        <TextField fx:id="pseudoField" promptText="Entrez votre pseudo" prefWidth="200"/>
+        <Button text="Connexion" onAction="#onConnect"/>
+    </HBox>
+
+    <Label text="Salons disponibles :" style="-fx-font-weight: bold;"/>
+
+    <!-- Liste des salons -->
+    <ListView fx:id="lobbyListView" VBox.vgrow="ALWAYS"/>
+
+    <!-- Actions -->
+    <HBox spacing="10" alignment="CENTER_RIGHT">
+        <Label fx:id="statusLabel" text="" style="-fx-text-fill: gray;"/>
+        <Button fx:id="joinButton" text="Rejoindre" onAction="#onJoin" disable="true"/>
+    </HBox>
+</VBox>

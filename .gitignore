@@ -9,9 +9,12 @@ target/
 .idea/jarRepositories.xml
 .idea/compiler.xml
 .idea/libraries/
+.idea/workspace.xml
 *.iws
 *.iml
 *.ipr
+# Garder les run configurations partagées
+!.idea/runConfigurations/
 
 ### Eclipse ###
 .apt_generated

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<!--
+    Vue : Salle d'attente d'un salon
+    Contrôleur : LobbyRoomController
+-->
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="fr.sae2026.s4.ajqmgabb.client.controller.LobbyRoomController"
+            prefWidth="800" prefHeight="600">
+
+    <!-- En-tête : nom du salon + compte à rebours -->
+    <top>
+        <HBox spacing="20" alignment="CENTER_LEFT" style="-fx-padding: 12px; -fx-background-color: #1e1e2e;">
+            <Label fx:id="lobbyNameLabel" text="Salon" style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: white;"/>
+            <Label fx:id="countdownLabel" text="" style="-fx-font-size: 16px; -fx-text-fill: #f38ba8;"/>
+        </HBox>
+    </top>
+
+    <!-- Centre : liste joueurs (gauche) + chat (droite) -->
+    <center>
+        <SplitPane dividerPositions="0.35">
+            <!-- Liste des joueurs -->
+            <VBox spacing="8">
+                <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+                <Label text="Joueurs :" style="-fx-font-weight: bold;"/>
+                <ListView fx:id="playerListView" VBox.vgrow="ALWAYS"/>
+            </VBox>
+
+            <!-- Chat -->
+            <VBox spacing="8">
+                <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+                <Label text="Chat :" style="-fx-font-weight: bold;"/>
+                <TextArea fx:id="chatArea" editable="false" wrapText="true" VBox.vgrow="ALWAYS"/>
+                <HBox spacing="8">
+                    <TextField fx:id="chatInput" promptText="Message…" HBox.hgrow="ALWAYS"
+                               onAction="#onSendChat"/>
+                    <Button text="Envoyer" onAction="#onSendChat"/>
+                </HBox>
+            </VBox>
+        </SplitPane>
+    </center>
+
+    <!-- Bas : boutons actions -->
+    <bottom>
+        <HBox spacing="12" alignment="CENTER_RIGHT" style="-fx-padding: 12px;">
+            <Button fx:id="quitButton" text="Quitter" onAction="#onQuit"/>
+            <Button fx:id="readyButton" text="Prêt" onAction="#onReady"
+                    style="-fx-background-color: #a6e3a1; -fx-font-weight: bold;"/>
+        </HBox>
+    </bottom>
+</BorderPane>
