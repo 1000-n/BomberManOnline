@@ -2,11 +2,7 @@
   <configuration default="false" name="Client" type="MavenRunConfiguration" factoryName="Maven">
     <MavenSettings>
       <option name="workingDirPath" value="$PROJECT_DIR$/client" />
-      <option name="goals">
-        <list>
-          <option value="javafx:run" />
-        </list>
-      </option>
+      <option name="goals" value="javafx:run" />
     </MavenSettings>
     <method v="2" />
   </configuration>
