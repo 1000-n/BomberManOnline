@@ -45,7 +45,7 @@ public class App extends Application {
 
     @Override
     public void start(Stage stage) {
-        maze   = new DFSMazeFactory().create(11, 11);
+        maze   = new DFSMazeFactory().create(11, 11, 4);
         player = new Player(1, 1, 1);
 
         int canvasW = maze.getWidth()  * TILE;

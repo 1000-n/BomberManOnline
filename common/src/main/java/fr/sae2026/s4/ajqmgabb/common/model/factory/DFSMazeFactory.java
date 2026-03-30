@@ -36,7 +36,7 @@ public class DFSMazeFactory implements MazeFactory {
 
         boolean[][] visited = new boolean[w][h];
         dfs(maze, visited, 1, 1);
-        SpawnPlacer.place(maze, playerCount);
+        SpawnMaker.place(maze, playerCount);
         return maze;
     }
 
