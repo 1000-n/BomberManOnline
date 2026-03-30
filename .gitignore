@@ -1,8 +1,10 @@
 target/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
+.claude
 !**/src/test/**/target/
 .kotlin
+
 
 ### IntelliJ IDEA ###
 .idea/
