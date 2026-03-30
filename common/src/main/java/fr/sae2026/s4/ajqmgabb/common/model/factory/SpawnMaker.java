@@ -19,9 +19,9 @@ import java.util.List;
  * Résultat : les spawns sont répartis le plus loin possible les uns des autres,
  * quel que soit leur nombre.
  */
-final class SpawnPlacer {
+final class SpawnMaker {
 
-    private SpawnPlacer() {}
+    private SpawnMaker() {}
 
     static void place(Maze maze, int playerCount) {
         if (playerCount < 2)
