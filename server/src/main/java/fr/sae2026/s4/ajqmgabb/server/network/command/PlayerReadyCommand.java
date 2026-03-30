@@ -1,27 +1,31 @@
 package fr.sae2026.s4.ajqmgabb.server.network.command;
 
+import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 import fr.sae2026.s4.ajqmgabb.common.model.factory.DFSMazeFactory;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Cell;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import fr.sae2026.s4.ajqmgabb.common.network.GameInitMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.Message;
 import fr.sae2026.s4.ajqmgabb.common.utils.logger.Logger;
+import fr.sae2026.s4.ajqmgabb.server.game.GameSession;
 import fr.sae2026.s4.ajqmgabb.server.lobby.Lobby;
 import fr.sae2026.s4.ajqmgabb.server.lobby.LobbyState;
 import fr.sae2026.s4.ajqmgabb.server.network.ClientHandler;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Commande PLAYER_READY : marque le joueur prêt.
- * Quand tous sont prêts (>= 2), génère la carte et envoie GAME_INIT
- * à chaque client avec un mécanisme d'ACK + timeout 10 s.
+ * Quand tous sont prêts (>= 2), génère la carte, crée la GameSession
+ * et envoie GAME_INIT à chaque client avec un mécanisme d'ACK + timeout 10 s.
  */
 public class PlayerReadyCommand implements MessageCommand {
 
-    private static final int  MAZE_SIZE       = 13;
-    private static final long ACK_TIMEOUT_MS  = 10_000;
-    private static final int  DEFAULT_HP      = 3;
+    private static final int  MAZE_SIZE      = 13;
+    private static final long ACK_TIMEOUT_MS = 10_000;
 
     @Override
     public void execute(Message message, ClientHandler sender) {
@@ -39,31 +43,39 @@ public class PlayerReadyCommand implements MessageCommand {
     }
 
     private void sendGameInit(Lobby lobby) {
-        Maze             maze    = new DFSMazeFactory().create(MAZE_SIZE, MAZE_SIZE, 4);
-        List<ClientHandler> players = lobby.getPlayers();
+        List<ClientHandler> handlers = lobby.getPlayers();
+        Maze maze = new DFSMazeFactory().create(MAZE_SIZE, MAZE_SIZE, handlers.size());
 
         // Sérialisation de la carte (row-major, 1 octet = ordinal CellType)
         byte[] cells = new byte[maze.getWidth() * maze.getHeight()];
-        for (int x = 0; x < maze.getWidth(); x++) {
-            for (int y = 0; y < maze.getHeight(); y++) {
+        for (int x = 0; x < maze.getWidth(); x++)
+            for (int y = 0; y < maze.getHeight(); y++)
                 cells[y * maze.getWidth() + x] = (byte) maze.getCell(x, y).getType().ordinal();
-            }
-        }
 
         List<Cell> spawns = maze.getSpawnPoints();
 
-        GameInitMessage.PlayerInfo[] infos = new GameInitMessage.PlayerInfo[players.size()];
-        for (int i = 0; i < players.size(); i++) {
-            ClientHandler ch     = players.get(i);
+        // Construire les Player serveur + la map clientId→handler pour la session
+        List<Player>                players    = new ArrayList<>();
+        Map<Integer, ClientHandler> clientById = new HashMap<>();
+        GameInitMessage.PlayerInfo[] infos     = new GameInitMessage.PlayerInfo[handlers.size()];
+
+        for (int i = 0; i < handlers.size(); i++) {
+            ClientHandler ch     = handlers.get(i);
             int           spawnX = i < spawns.size() ? spawns.get(i).getX() : 1;
             int           spawnY = i < spawns.size() ? spawns.get(i).getY() : 1;
-            infos[i] = new GameInitMessage.PlayerInfo(ch.getClientId(), ch.getPseudo(), spawnX, spawnY, DEFAULT_HP);
+            players.add(new Player(ch.getClientId(), spawnX, spawnY));
+            clientById.put(ch.getClientId(), ch);
+            infos[i] = new GameInitMessage.PlayerInfo(
+                    ch.getClientId(), ch.getPseudo(), spawnX, spawnY, Player.DEFAULT_MAX_HP);
         }
 
-        // Message personnalisé : chaque client reçoit son propre localPlayerId
-        for (ClientHandler player : players) {
-            player.send(new GameInitMessage(player.getClientId(), infos,
-                    maze.getWidth(), maze.getHeight(), cells));
+        // Créer la session maintenant, la démarrer seulement après tous les ACK
+        lobby.setGameSession(new GameSession(lobby, maze, players, clientById));
+
+        // Chaque client reçoit son propre localPlayerId
+        for (ClientHandler handler : handlers) {
+            handler.send(new GameInitMessage(
+                    handler.getClientId(), infos, maze.getWidth(), maze.getHeight(), cells));
         }
 
         startAckTimeout(lobby);
