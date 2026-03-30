@@ -1,9 +1,0 @@
-<component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Launch Server" type="Application" factoryName="Application">
-    <option name="MAIN_CLASS_NAME" value="fr.sae2026.s4.ajqmgabb.server.Main" />
-    <module name="server" />
-    <method v="2">
-      <option name="Make" enabled="true" />
-    </method>
-  </configuration>
-</component>
