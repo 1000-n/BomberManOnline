@@ -2,6 +2,7 @@ package fr.sae2026.s4.ajqmgabb.server.lobby;
 
 import fr.sae2026.s4.ajqmgabb.common.network.LobbyUpdateMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.Message;
+import fr.sae2026.s4.ajqmgabb.server.game.GameSession;
 import fr.sae2026.s4.ajqmgabb.server.network.ClientHandler;
 
 import java.util.*;
@@ -21,6 +22,7 @@ public class Lobby {
     private final Set<ClientHandler>   readyPlayers = Collections.synchronizedSet(new HashSet<>());
     private final Set<ClientHandler>   ackedPlayers = Collections.synchronizedSet(new HashSet<>());
     private volatile LobbyState state = LobbyState.WAITING;
+    private volatile GameSession gameSession;
 
     public Lobby(String id, String name) {
         this.id   = id;
@@ -33,6 +35,8 @@ public class Lobby {
     public int        getMaxPlayers()   { return MAX_PLAYERS; }
     public LobbyState getState()        { return state; }
     public void       setState(LobbyState s) { this.state = s; }
+    public GameSession getGameSession()               { return gameSession; }
+    public void        setGameSession(GameSession gs) { this.gameSession = gs; }
     public List<ClientHandler> getPlayers() { return players; }
 
     /** @return true si le joueur a bien été ajouté */
