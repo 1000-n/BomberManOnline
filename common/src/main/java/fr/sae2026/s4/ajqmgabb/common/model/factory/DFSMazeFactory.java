@@ -29,14 +29,14 @@ public class DFSMazeFactory implements MazeFactory {
     public DFSMazeFactory(long seed) { this.random = new Random(seed); }
 
     @Override
-    public Maze create(int width, int height) {
+    public Maze create(int width, int height, int playerCount) {
         int w = toOdd(width);
         int h = toOdd(height);
         Maze maze = new Maze(w, h);
 
         boolean[][] visited = new boolean[w][h];
         dfs(maze, visited, 1, 1);
-        placeSpawns(maze, w, h);
+        SpawnMaker.place(maze, playerCount);
         return maze;
     }
 
@@ -60,12 +60,6 @@ public class DFSMazeFactory implements MazeFactory {
         List<int[]> dirs = new ArrayList<>(List.of(DIRS));
         Collections.shuffle(dirs, random);
         return dirs;
-    }
-
-    private void placeSpawns(Maze maze, int w, int h) {
-        int[][] corners = {{1,1},{w-2,1},{1,h-2},{w-2,h-2}};
-        for (int[] c : corners)
-            maze.getCell(c[0], c[1]).setType(CellType.SPAWN);
     }
 
     /** Force une valeur impaire (nécessaire pour la grille de cellules logiques). */
