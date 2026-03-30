@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Button?>
+
+<VBox alignment="CENTER" spacing="20.0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="fr.sae2026.s4.ajqmgabb.client.controllers.MainMenuController">
+    <Label text="BOMBERMAN - LAUNCHER" style="-fx-font-size: 24px; -fx-font-weight: bold;"/>
+    <Button text="Jouer en Local (Hors-Ligne)" onAction="#goToOfflineConfig" prefWidth="200"/>
+    <Button text="Jouer en Ligne (Multijoueur)" onAction="#goToOnlineLobbyList" prefWidth="200"/>
+</VBox>
