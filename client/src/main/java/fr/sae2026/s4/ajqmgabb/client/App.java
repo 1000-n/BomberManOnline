@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Version locale jouable — vérifie les mécaniques en conditions réelles.
@@ -66,18 +67,18 @@ public class App extends Application {
     }
 
     private static Parent loadFXML(String fxml) throws IOException {
-        FXMLLoader fxmlLoader = new FXMLLoader(App.class.getResource(fxml + ".fxml"));
+        FXMLLoader fxmlLoader = new FXMLLoader(App.class.getResource("/" + fxml + ".fxml"));
         return fxmlLoader.load();
     }
 
-    public static void launchLocalGame(int width, int height) {
+    public static void launchLocalGame(int width, int height, int totalPlayers) {
         if (instance != null) {
-            instance.initGameLoop(width, height);
+            instance.initGameLoop(width, height, totalPlayers);
         }
     }
 
-    private void initGameLoop(int width, int height) {
-        maze   = new DFSMazeFactory().create(width, height);
+    private void initGameLoop(int width, int height, int totalPlayers) {
+        maze   = new DFSMazeFactory().create(width, height, totalPlayers);
         player = new Player(1, 1, 1);
         bombs.clear();
         explosions.clear();

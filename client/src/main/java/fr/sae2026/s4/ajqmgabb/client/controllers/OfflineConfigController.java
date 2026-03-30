@@ -71,7 +71,7 @@ public class OfflineConfigController {
         System.out.println("Lancement local -> Carte : " + finalWidth + "x" + finalHeight
                 + " | Joueurs : " + players
                 + " | IA : " + enemies + "x " + iaType);
-        App.launchLocalGame(finalWidth, finalHeight);
+        App.launchLocalGame(finalWidth, finalHeight, players + enemies);
     }
 
     @FXML

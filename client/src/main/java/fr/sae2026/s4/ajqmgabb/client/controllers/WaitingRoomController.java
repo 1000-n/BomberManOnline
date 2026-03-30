@@ -7,6 +7,7 @@ import fr.sae2026.s4.ajqmgabb.common.network.Message;
 import fr.sae2026.s4.ajqmgabb.common.network.ChatMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.LobbyUpdateMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.GameInitMessage;
+import fr.sae2026.s4.ajqmgabb.common.network.LeaveLobbyMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.PlayerReadyMessage;
 
 import javafx.application.Platform;
@@ -91,7 +92,7 @@ public class WaitingRoomController implements NetworkObserver {
 
     @FXML
     private void leaveRoom() throws IOException {
-        System.out.println("Le joueur quitte le salon.");
+        NetworkManager.getInstance().send(new LeaveLobbyMessage());
         NetworkManager.getInstance().removeObserver(this);
         App.setRoot("LobbyList");
     }
