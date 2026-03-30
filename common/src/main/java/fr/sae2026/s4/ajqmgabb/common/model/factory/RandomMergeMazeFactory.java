@@ -26,7 +26,7 @@ public class RandomMergeMazeFactory implements MazeFactory {
     public RandomMergeMazeFactory(long seed) { this.random = new Random(seed); }
 
     @Override
-    public Maze create(int width, int height) {
+    public Maze create(int width, int height, int playerCount) {
         int w = toOdd(width);
         int h = toOdd(height);
         Maze maze = new Maze(w, h);
@@ -64,14 +64,8 @@ public class RandomMergeMazeFactory implements MazeFactory {
             }
         }
 
-        placeSpawns(maze, w, h);
+        SpawnPlacer.place(maze, playerCount);
         return maze;
-    }
-
-    private void placeSpawns(Maze maze, int w, int h) {
-        int[][] corners = {{1,1},{w-2,1},{1,h-2},{w-2,h-2}};
-        for (int[] c : corners)
-            maze.getCell(c[0], c[1]).setType(CellType.SPAWN);
     }
 
     private int toOdd(int n) { return n % 2 == 0 ? n + 1 : n; }

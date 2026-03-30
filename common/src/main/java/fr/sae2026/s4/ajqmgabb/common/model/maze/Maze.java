@@ -15,8 +15,16 @@ public class Maze {
         this.height = height;
         this.cells = new Cell[width][height];
         for (int x = 0; x < width; x++)
-            for (int y = 0; y < height; y++)
-                cells[x][y] = new Cell(x, y, CellType.WALL);
+            for (int y = 0; y < height; y++){
+                if(!isBorder(x,y)){
+                    cells[x][y] = new Cell(x, y, CellType.DESTRUCTIBLE_WALL);
+                }
+                else cells[x][y] = new Cell(x, y, CellType.WALL);
+            }
+    }
+
+    private boolean isBorder(int x, int y) {
+        return (x == 0 || y == 0 || x == width - 1 || y == width -1);
     }
 
     public int getWidth() { return width; }
