@@ -1,6 +1,6 @@
-package model.factory;
+package fr.sae2026.s4.ajqmgabb.common.model.factory;
 
-import model.maze.Maze;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 
 public interface MazeFactory {
 

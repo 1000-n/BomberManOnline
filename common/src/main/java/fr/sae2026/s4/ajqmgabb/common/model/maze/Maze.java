@@ -1,4 +1,4 @@
-package model.maze;
+package fr.sae2026.s4.ajqmgabb.common.model.maze;
 
 
 import java.util.ArrayList;

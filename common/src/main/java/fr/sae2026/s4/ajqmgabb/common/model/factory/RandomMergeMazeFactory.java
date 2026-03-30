@@ -1,7 +1,7 @@
-package model.factory;
+package fr.sae2026.s4.ajqmgabb.common.model.factory;
 
-import model.maze.CellType;
-import model.maze.Maze;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.CellType;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 
 import java.util.ArrayList;
 import java.util.Collections;
