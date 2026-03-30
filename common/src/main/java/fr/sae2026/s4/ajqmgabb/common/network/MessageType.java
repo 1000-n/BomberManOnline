@@ -4,6 +4,7 @@ public enum MessageType {
     CONNECT,
     LOBBY_LIST,
     JOIN_LOBBY,
+    LEAVE_LOBBY,
     LOBBY_UPDATE,
     PLAYER_READY,
     CHAT_MESSAGE,

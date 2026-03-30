@@ -21,6 +21,7 @@ public class MessageRouter {
     private MessageRouter() {
         commands.put(MessageType.CONNECT,       new ConnectCommand());
         commands.put(MessageType.JOIN_LOBBY,    new JoinLobbyCommand());
+        commands.put(MessageType.LEAVE_LOBBY,   new LeaveLobbyCommand());
         commands.put(MessageType.PLAYER_READY,  new PlayerReadyCommand());
         commands.put(MessageType.CHAT_MESSAGE,  new ChatCommand());
         commands.put(MessageType.PLAYER_MOVE,   new PlayerMoveCommand());

@@ -34,6 +34,7 @@ public abstract class Message {
             case CONNECT       -> ConnectMessage.read(in);
             case LOBBY_LIST    -> LobbyListMessage.read(in);
             case JOIN_LOBBY    -> JoinLobbyMessage.read(in);
+            case LEAVE_LOBBY   -> LeaveLobbyMessage.read(in);
             case LOBBY_UPDATE  -> LobbyUpdateMessage.read(in);
             case PLAYER_READY  -> PlayerReadyMessage.read(in);
             case CHAT_MESSAGE  -> ChatMessage.read(in);
