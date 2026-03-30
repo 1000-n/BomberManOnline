@@ -64,7 +64,7 @@ public class RandomMergeMazeFactory implements MazeFactory {
             }
         }
 
-        SpawnPlacer.place(maze, playerCount);
+        SpawnMaker.place(maze, playerCount);
         return maze;
     }
 
