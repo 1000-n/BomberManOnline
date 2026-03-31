@@ -23,8 +23,7 @@ import java.util.Optional;
 
 public class LobbyListController implements NetworkObserver {
 
-    private static final String DEFAULT_HOST = "localhost";
-    private static final int    DEFAULT_PORT = 5555;
+    private static final String DEFAULT_ADDRESS = "localhost:5555";
 
     @FXML private ListView<String> lobbyListView;
     private Map<String, String> lobbyIdMap = new HashMap<>();
@@ -40,31 +39,60 @@ public class LobbyListController implements NetworkObserver {
     }
 
     private void connectToServer() {
-        TextInputDialog dialog = new TextInputDialog(System.getProperty("user.name", "Joueur"));
-        dialog.setTitle("Connexion au serveur");
-        dialog.setHeaderText("Serveur : " + DEFAULT_HOST + ":" + DEFAULT_PORT);
-        dialog.setContentText("Votre pseudo :");
+        // --- Dialog 1 : pseudo ---
+        TextInputDialog pseudoDialog = new TextInputDialog(System.getProperty("user.name", "Joueur"));
+        pseudoDialog.setTitle("Connexion au serveur");
+        pseudoDialog.setHeaderText(null);
+        pseudoDialog.setContentText("Votre pseudo :");
 
-        Optional<String> result = dialog.showAndWait();
-        if (result.isEmpty() || result.get().isBlank()) {
-            // Annulation → retour au menu
+        Optional<String> pseudoResult = pseudoDialog.showAndWait();
+        if (pseudoResult.isEmpty() || pseudoResult.get().isBlank()) {
+            try { App.setRoot("MainMenu"); } catch (IOException ignored) {}
+            return;
+        }
+        String pseudo = pseudoResult.get().trim();
+
+        // --- Dialog 2 : adresse serveur ---
+        TextInputDialog addrDialog = new TextInputDialog(DEFAULT_ADDRESS);
+        addrDialog.setTitle("Connexion au serveur");
+        addrDialog.setHeaderText(null);
+        addrDialog.setContentText("Adresse du serveur (host:port) :");
+
+        Optional<String> addrResult = addrDialog.showAndWait();
+        if (addrResult.isEmpty() || addrResult.get().isBlank()) {
             try { App.setRoot("MainMenu"); } catch (IOException ignored) {}
             return;
         }
 
-        String pseudo = result.get().trim();
+        String[] parts = addrResult.get().trim().split(":", 2);
+        String   host;
+        int      port;
+        try {
+            host = parts[0].isBlank() ? "localhost" : parts[0];
+            port = parts.length > 1 ? Integer.parseInt(parts[1]) : 5555;
+        } catch (NumberFormatException e) {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Adresse invalide");
+            alert.setHeaderText("Format attendu : host:port  (ex: localhost:5555)");
+            alert.showAndWait();
+            try { App.setRoot("MainMenu"); } catch (IOException ignored) {}
+            return;
+        }
+
+        final String finalHost = host;
+        final int    finalPort = port;
 
         // Connexion dans un thread background (opération bloquante)
         Thread t = new Thread(() -> {
             try {
-                NetworkManager.getInstance().connect(DEFAULT_HOST, DEFAULT_PORT);
+                NetworkManager.getInstance().connect(finalHost, finalPort);
                 NetworkManager.getInstance().send(new ConnectMessage(pseudo));
             } catch (IOException e) {
                 Platform.runLater(() -> {
                     Alert alert = new Alert(Alert.AlertType.ERROR);
                     alert.setTitle("Erreur de connexion");
                     alert.setHeaderText("Impossible de joindre le serveur");
-                    alert.setContentText(DEFAULT_HOST + ":" + DEFAULT_PORT + "\n" + e.getMessage());
+                    alert.setContentText(finalHost + ":" + finalPort + "\n" + e.getMessage());
                     alert.showAndWait();
                     try { App.setRoot("MainMenu"); } catch (IOException ignored) {}
                 });

@@ -81,6 +81,11 @@ public class Player {
         this.hp = Math.max(0, newHp);
     }
 
+    /** Mise à jour directe de position (mode en ligne — serveur autoritaire). */
+    public void setPosition(int x, int y) { this.x = x; this.y = y; }
+    /** Mise à jour directe des PV (mode en ligne — serveur autoritaire). */
+    public void setHp(int hp) { this.hp = Math.max(0, hp); }
+
     public int  getId()             { return id; }
     public int  getHp()             { return hp; }
     public int  getMaxHp()          { return maxHp; }

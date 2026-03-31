@@ -3,3 +3,4 @@
 [2026-03-30 17:09:25] [CRITICAL] Envoi impossible : pas connecté.
 [2026-03-30 17:09:41] [CRITICAL] Envoi impossible : pas connecté.
 [2026-03-30 17:24:11] [CRITICAL] ACK timeout — salon « Tutu » remis en attente
+[2026-03-31 10:44:55] [CRITICAL] ACK timeout — salon « Test » remis en attente

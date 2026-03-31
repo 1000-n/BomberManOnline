@@ -10,7 +10,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Représente un salon d'attente ou une partie en cours.
- * Thread-safe : addPlayer/removePlayer/setReady/recordAck sont synchronized.
+ * Thread-safe : addPlayer/removePlayer/toggleReady/recordAck sont synchronized.
  */
 public class Lobby {
 
@@ -21,8 +21,9 @@ public class Lobby {
     private final List<ClientHandler>  players      = new CopyOnWriteArrayList<>();
     private final Set<ClientHandler>   readyPlayers = Collections.synchronizedSet(new HashSet<>());
     private final Set<ClientHandler>   ackedPlayers = Collections.synchronizedSet(new HashSet<>());
-    private volatile LobbyState state = LobbyState.WAITING;
+    private volatile LobbyState  state          = LobbyState.WAITING;
     private volatile GameSession gameSession;
+    private volatile Thread      countdownThread;
     private int aiCount = 0;
 
     public Lobby(String id, String name) {
@@ -30,17 +31,19 @@ public class Lobby {
         this.name = name;
     }
 
-    public String     getId()           { return id; }
-    public String     getName()         { return name; }
-    public int        getPlayerCount()  { return players.size(); }
-    public int        getMaxPlayers()   { return MAX_PLAYERS; }
-    public LobbyState getState()        { return state; }
+    public String     getId()          { return id; }
+    public String     getName()        { return name; }
+    public int        getPlayerCount() { return players.size(); }
+    public int        getMaxPlayers()  { return MAX_PLAYERS; }
+    public LobbyState getState()       { return state; }
     public void       setState(LobbyState s) { this.state = s; }
     public GameSession getGameSession()               { return gameSession; }
     public void        setGameSession(GameSession gs) { this.gameSession = gs; }
     public int         getAiCount()                   { return aiCount; }
     public void        setAiCount(int count)          { this.aiCount = count; }
-    public List<ClientHandler> getPlayers() { return players; }
+    public List<ClientHandler> getPlayers()           { return players; }
+
+    public void setCountdownThread(Thread t) { this.countdownThread = t; }
 
     /** @return true si le joueur a bien été ajouté */
     public synchronized boolean addPlayer(ClientHandler player) {
@@ -53,13 +56,44 @@ public class Lobby {
         players.remove(player);
         readyPlayers.remove(player);
         ackedPlayers.remove(player);
+        // Si un joueur se déconnecte pendant le countdown, on l'annule
+        if (state == LobbyState.STARTING) {
+            cancelCountdown();
+        }
+    }
+
+    /**
+     * Bascule l'état prêt/pas prêt du joueur.
+     * @return true si le joueur est maintenant prêt, false s'il ne l'est plus
+     */
+    public synchronized boolean toggleReady(ClientHandler player) {
+        if (readyPlayers.contains(player)) {
+            readyPlayers.remove(player);
+            return false;
+        } else {
+            readyPlayers.add(player);
+            return true;
+        }
     }
 
     /** @return true si tous les joueurs sont prêts (>= 1 si mode IA, >= 2 sinon) */
-    public synchronized boolean setReady(ClientHandler player) {
-        readyPlayers.add(player);
+    public synchronized boolean allReady() {
         int minHumans = aiCount > 0 ? 1 : 2;
         return players.size() >= minHumans && readyPlayers.containsAll(players);
+    }
+
+    /**
+     * Annule le countdown en cours : interrompt le thread, remet l'état à WAITING
+     * et diffuse la mise à jour du salon.
+     */
+    public synchronized void cancelCountdown() {
+        Thread t = countdownThread;
+        if (t != null) {
+            t.interrupt();
+            countdownThread = null;
+        }
+        state = LobbyState.WAITING;
+        broadcast(buildUpdateMessage());
     }
 
     /** @return true si tous les ACK sont reçus */
