@@ -8,6 +8,7 @@ import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 import fr.sae2026.s4.ajqmgabb.common.model.factory.DFSMazeFactory;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Cell;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
+import fr.sae2026.s4.ajqmgabb.common.network.CountdownMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.GameInitMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.Message;
 import fr.sae2026.s4.ajqmgabb.common.utils.logger.Logger;
@@ -23,37 +24,76 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Commande PLAYER_READY : marque le joueur prêt.
- * Quand tous sont prêts (>= 2), génère la carte, crée la GameSession
- * et envoie GAME_INIT à chaque client avec un mécanisme d'ACK + timeout 10 s.
+ * Commande PLAYER_READY : bascule l'état prêt/pas prêt du joueur.
+ *
+ * Quand tous les joueurs sont prêts, un compte à rebours de 10 secondes démarre.
+ * Si un joueur se déprête pendant le compte à rebours, celui-ci est annulé.
+ * À la fin du compte à rebours, la partie se lance avec uniquement les joueurs
+ * humains du salon (pas de bots en mode en ligne).
  */
 public class PlayerReadyCommand implements MessageCommand {
 
-    private static final int  MAZE_SIZE      = 13;
-    private static final long ACK_TIMEOUT_MS = 10_000;
+    private static final int  MAZE_SIZE       = 13;
+    private static final int  COUNTDOWN_SECS  = 10;
+    private static final long ACK_TIMEOUT_MS  = 10_000;
+
+    private static final int      AI_ID_BASE = 1000;
+    private static final String[] AI_NAMES   = {"IA-Agressive", "IA-Survie", "IA-Mixte"};
 
     @Override
     public void execute(Message message, ClientHandler sender) {
         Lobby lobby = sender.getServer().getLobbyManager().getLobby(sender.getLobbyId());
         if (lobby == null) return;
 
-        boolean allReady = lobby.setReady(sender);
+        // Impossible de changer d'état quand la partie est déjà en cours
+        if (lobby.getState() == LobbyState.IN_GAME) return;
+
+        boolean nowReady = lobby.toggleReady(sender);
+
+        if (!nowReady && lobby.getState() == LobbyState.STARTING) {
+            // Joueur se déprête pendant le countdown → annulation
+            Logger.getInstance().info(
+                sender.getPseudo() + " s'est déprêté — compte à rebours annulé dans « " + lobby.getName() + " »");
+            lobby.cancelCountdown(); // interrompt le thread + broadcast LobbyUpdate
+            return;
+        }
+
         lobby.broadcast(lobby.buildUpdateMessage());
 
-        if (allReady) {
-            Logger.getInstance().info("Tous prêts dans « " + lobby.getName() + " » — envoi GAME_INIT");
+        if (nowReady && lobby.getState() == LobbyState.WAITING && lobby.allReady()) {
             lobby.setState(LobbyState.STARTING);
-            sendGameInit(lobby);
+            Logger.getInstance().info(
+                "Tous prêts dans « " + lobby.getName() + " » — compte à rebours de " + COUNTDOWN_SECS + " s");
+            startCountdown(lobby);
         }
     }
 
-    // IDs réservés aux IA — hors de la plage des IDs clients
-    private static final int AI_ID_BASE = 1000;
-    private static final String[] AI_NAMES      = {"IA-Agressive", "IA-Survie", "IA-Mixte"};
+    private void startCountdown(Lobby lobby) {
+        Thread t = new Thread(() -> {
+            try {
+                for (int i = COUNTDOWN_SECS; i >= 1; i--) {
+                    lobby.broadcast(new CountdownMessage(i));
+                    Thread.sleep(1000);
+                }
+                // Vérification de dernière chance (déconnexion en toute fin de countdown)
+                if (lobby.getState() == LobbyState.STARTING) {
+                    Logger.getInstance().info("Lancement de la partie dans « " + lobby.getName() + " »");
+                    sendGameInit(lobby);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                Logger.getInstance().info(
+                    "Compte à rebours interrompu — salon « " + lobby.getName() + " »");
+            }
+        }, "countdown-" + lobby.getId());
+        t.setDaemon(true);
+        lobby.setCountdownThread(t);
+        t.start();
+    }
 
     private void sendGameInit(Lobby lobby) {
-        List<ClientHandler> handlers = lobby.getPlayers();
-        int totalPlayers = handlers.size() + lobby.getAiCount();
+        List<ClientHandler> handlers    = lobby.getPlayers();
+        int                 totalPlayers = handlers.size() + lobby.getAiCount();
         Maze maze = new DFSMazeFactory().create(MAZE_SIZE, MAZE_SIZE, totalPlayers);
 
         // Sérialisation de la carte (row-major, 1 octet = ordinal CellType)
@@ -79,7 +119,7 @@ public class PlayerReadyCommand implements MessageCommand {
                     ch.getClientId(), ch.getPseudo(), spawnX, spawnY, Player.DEFAULT_MAX_HP);
         }
 
-        // Ajouter les joueurs IA
+        // Bots uniquement en mode hors ligne (aiCount > 0)
         List<AIPlayer> aiPlayers = new ArrayList<>();
         GameInitMessage.PlayerInfo[] aiInfos = new GameInitMessage.PlayerInfo[lobby.getAiCount()];
         var strategies = List.of(new AggressiveStrategy(), new SurvivalStrategy(), new MixedStrategy());
@@ -89,21 +129,18 @@ public class PlayerReadyCommand implements MessageCommand {
             int spawnX   = spawnIdx < spawns.size() ? spawns.get(spawnIdx).getX() : 1;
             int spawnY   = spawnIdx < spawns.size() ? spawns.get(spawnIdx).getY() : 1;
             int aiId     = AI_ID_BASE + i;
-            String name  = AI_NAMES[i % AI_NAMES.length];
             Player aiPlayer = new Player(aiId, spawnX, spawnY);
             players.add(aiPlayer);
             aiPlayers.add(new AIPlayer(strategies.get(i % strategies.size()), aiPlayer));
-            aiInfos[i] = new GameInitMessage.PlayerInfo(aiId, name, spawnX, spawnY, Player.DEFAULT_MAX_HP);
+            aiInfos[i] = new GameInitMessage.PlayerInfo(
+                    aiId, AI_NAMES[i % AI_NAMES.length], spawnX, spawnY, Player.DEFAULT_MAX_HP);
         }
 
-        // Fusionner infos humains + IA pour les envoyer aux clients
         GameInitMessage.PlayerInfo[] allInfos = Arrays.copyOf(infos, infos.length + aiInfos.length);
         System.arraycopy(aiInfos, 0, allInfos, infos.length, aiInfos.length);
 
-        // Créer la session maintenant, la démarrer seulement après tous les ACK
         lobby.setGameSession(new GameSession(lobby, maze, players, clientById, aiPlayers));
 
-        // Chaque client reçoit son propre localPlayerId
         for (ClientHandler handler : handlers) {
             handler.send(new GameInitMessage(
                     handler.getClientId(), allInfos, maze.getWidth(), maze.getHeight(), cells));

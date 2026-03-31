@@ -15,5 +15,6 @@ public enum MessageType {
     BOMB_EXPLODE,
     PLAYER_DEATH,
     GAME_STATE,
-    GAME_OVER
+    GAME_OVER,
+    COUNTDOWN
 }
