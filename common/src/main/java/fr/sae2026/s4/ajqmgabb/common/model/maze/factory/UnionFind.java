@@ -1,4 +1,4 @@
-package fr.sae2026.s4.ajqmgabb.common.model.factory;
+package fr.sae2026.s4.ajqmgabb.common.model.maze.factory;
 
 /**
  * Structure Union-Find avec compression de chemin et union par rang.

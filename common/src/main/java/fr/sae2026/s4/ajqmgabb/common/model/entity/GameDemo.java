@@ -1,6 +1,6 @@
 package fr.sae2026.s4.ajqmgabb.common.model.entity;
 
-import fr.sae2026.s4.ajqmgabb.common.model.factory.DFSMazeFactory;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.DFSMazeGenerator;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 
 import java.util.ArrayList;
@@ -9,7 +9,7 @@ import java.util.List;
 public class GameDemo {
 
     public static void main(String[] args) {
-        Maze maze = new DFSMazeFactory(42).create(11, 11, 4);
+        Maze maze = new DFSMazeGenerator(42).create(11, 11, 4);
         System.out.println("=== Labyrinthe ===");
         System.out.println(maze);
 

@@ -5,7 +5,7 @@ import fr.sae2026.s4.ajqmgabb.common.model.ai.AggressiveStrategy;
 import fr.sae2026.s4.ajqmgabb.common.model.ai.MixedStrategy;
 import fr.sae2026.s4.ajqmgabb.common.model.ai.SurvivalStrategy;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
-import fr.sae2026.s4.ajqmgabb.common.model.factory.DFSMazeFactory;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.DFSMazeGenerator;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Cell;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import fr.sae2026.s4.ajqmgabb.common.network.BombExplodeMessage;
@@ -14,7 +14,6 @@ import fr.sae2026.s4.ajqmgabb.common.network.GameStateMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.Message;
 import fr.sae2026.s4.ajqmgabb.server.lobby.Lobby;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -39,7 +38,7 @@ public class TestGameSession {
         // ------------------------------------------------------------------ //
         // 1. Génération du labyrinthe (3 spawns pour 3 IA)                    //
         // ------------------------------------------------------------------ //
-        Maze maze = new DFSMazeFactory(42L).create(13, 13, 3);
+        Maze maze = new DFSMazeGenerator(42L).create(13, 13, 3);
         System.out.println("Carte 13x13 générée :");
         System.out.println(maze);
 
