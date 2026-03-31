@@ -1,34 +1,22 @@
 package fr.sae2026.s4.ajqmgabb.client;
 
-
 import fr.sae2026.s4.ajqmgabb.client.audio.AudioManager;
 import fr.sae2026.s4.ajqmgabb.client.model.BombView;
 import fr.sae2026.s4.ajqmgabb.client.model.ExplosionView;
 import fr.sae2026.s4.ajqmgabb.client.model.PlayerView;
 import fr.sae2026.s4.ajqmgabb.client.render.GameRenderer;
-
-import javafx.animation.AnimationTimer;
-import javafx.application.Application;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Parent;
-import javafx.scene.Scene;
-import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.input.KeyCode;
-import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
-import javafx.scene.text.Font;
-import javafx.stage.Stage;
-import fr.sae2026.s4.ajqmgabb.common.model.entity.Bomb;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Direction;
-import fr.sae2026.s4.ajqmgabb.common.model.entity.Explosion;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 import fr.sae2026.s4.ajqmgabb.common.model.factory.DFSMazeFactory;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
+
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Button;
@@ -70,7 +58,6 @@ public class App extends Application {
     private static Scene scene;
     private static Stage mainStage;
     private static App instance;
-    private static final int TILE = 40;
 
     private Maze         maze;
     private PlayerView   player;
@@ -84,8 +71,7 @@ public class App extends Application {
     private long lastBombNs = 0;
 
     @Override
-    public void start(Stage stage) {
-        // --- Boucle de jeu ---
+    public void start(Stage stage) throws Exception {
         instance = this;
         mainStage = stage;
         scene = new Scene(loadFXML("MainMenu"), 600, 400);
@@ -113,20 +99,63 @@ public class App extends Application {
     }
 
     private void initGameLoop(int width, int height, int totalPlayers) {
-        maze   = new DFSMazeFactory().create(width, height, totalPlayers);
-        player = new Player(1, 1, 1);
+        maze     = new DFSMazeFactory().create(width, height, totalPlayers);
+        player   = new PlayerView(1, 1, 1, 0);
+        renderer = new GameRenderer(maze);
         bombs.clear();
         explosions.clear();
         pressed.clear();
-        int canvasW = maze.getWidth()  * TILE;
-        int canvasH = maze.getHeight() * TILE + 50; // 50 px de HUD
-        Canvas canvas = new Canvas(canvasW, canvasH);
-        scene.setRoot(new VBox(canvas));
-        mainStage.setWidth(canvasW);
-        mainStage.setHeight(canvasH + 30);
+
+        Canvas canvas = new Canvas(renderer.canvasWidth(), renderer.canvasHeight());
+
+        // --- Barre audio ---
+        AudioManager audio = AudioManager.getInstance();
+
+        Button muteBtn = new Button("🔊");
+        muteBtn.setStyle("-fx-font-size: 16; -fx-background-color: #444466; -fx-text-fill: white; -fx-cursor: hand;");
+        muteBtn.setOnAction(e -> {
+            audio.toggleMute();
+            muteBtn.setText(audio.isMuted() ? "🔇" : "🔊");
+        });
+
+        Label volLabel = new Label("Volume");
+        volLabel.setTextFill(Color.WHITE);
+        volLabel.setStyle("-fx-font-family: Monospaced; -fx-font-size: 13;");
+
+        Slider volSlider = new Slider(0, 100, 50);
+        volSlider.setPrefWidth(160);
+        volSlider.setShowTickMarks(false);
+        volSlider.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.LEFT  || e.getCode() == KeyCode.RIGHT ||
+                e.getCode() == KeyCode.UP    || e.getCode() == KeyCode.DOWN) {
+                e.consume();
+            }
+        });
+        volSlider.setStyle("-fx-control-inner-background: #444466;");
+        volSlider.valueProperty().addListener((obs, oldVal, newVal) ->
+            audio.setVolume(newVal.doubleValue() / 100.0)
+        );
+
+        HBox volumeBar = new HBox(10, muteBtn, volLabel, volSlider);
+        volumeBar.setAlignment(Pos.CENTER_LEFT);
+        volumeBar.setPadding(new Insets(6, 12, 6, 12));
+        volumeBar.setStyle("-fx-background-color: #1a1a2e;");
+
+        scene.setRoot(new VBox(canvas, volumeBar));
         mainStage.setTitle("Bomberman — Flèches : déplacer | Espace : bombe");
-        scene.setOnKeyPressed(e  -> pressed.add(e.getCode()));
-        scene.setOnKeyReleased(e -> pressed.remove(e.getCode()));
+        mainStage.setOnCloseRequest(e -> audio.stop());
+        scene.addEventFilter(KeyEvent.KEY_PRESSED,  e -> pressed.add(e.getCode()));
+        scene.addEventFilter(KeyEvent.KEY_RELEASED, e -> pressed.remove(e.getCode()));
+        Platform.runLater(() -> {
+            double decorW = mainStage.getWidth()  - scene.getWidth();
+            double decorH = mainStage.getHeight() - scene.getHeight();
+            mainStage.setResizable(true);
+            mainStage.setWidth(renderer.canvasWidth()  + decorW);
+            mainStage.setHeight(renderer.canvasHeight() + 44 + decorH); // 44 = barre audio
+            mainStage.setResizable(false);
+        });
+
+        audio.play();
 
         new AnimationTimer() {
             @Override
@@ -143,15 +172,6 @@ public class App extends Application {
                 );
             }
         }.start();
-
-
-        stage.setTitle("Bomberman — Flèches : déplacer | Espace : bombe");
-        stage.setScene(scene);
-        stage.setOnCloseRequest(e -> audio.stop());
-        stage.show();
-        stage.sizeToScene(); // dimensionne après layout pour inclure la barre de volume
-        stage.setResizable(false);
-
     }
 
     // -----------------------------------------------------------------------
