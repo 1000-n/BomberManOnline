@@ -2,6 +2,7 @@ package fr.sae2026.s4.ajqmgabb.common.model.ai;
 
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 
+import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 import java.util.List;
 
 /**

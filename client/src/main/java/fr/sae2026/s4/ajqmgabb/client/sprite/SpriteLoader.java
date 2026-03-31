@@ -1,0 +1,85 @@
+package fr.sae2026.s4.ajqmgabb.client.sprite;
+
+import fr.sae2026.s4.ajqmgabb.common.model.entity.Direction;
+import javafx.scene.image.Image;
+
+import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Charge et met en cache les sprites JavaFX.
+ *
+ * Stratégie de chargement dans l'ordre :
+ *  1. Classpath /sprites/output/... (après mvn compile, resource configurée dans pom.xml)
+ *  2. Filesystem ../sprites/output/... (run depuis l'IDE, workdir = module client/)
+ *  3. Filesystem sprites/output/...   (workdir = racine projet)
+ *
+ * Si aucun chemin ne trouve le fichier, une RuntimeException est levée.
+ * Les images réussies sont mises en cache pour ne pas recharger à chaque frame.
+ */
+public class SpriteLoader {
+
+    private static final String CP_BASE = "/sprites/output/";
+
+    private final Map<String, Image> cache = new HashMap<>();
+
+    private Image load(String relative) {
+        return cache.computeIfAbsent(relative, r -> {
+            // 1. Classpath (build Maven)
+            var url = getClass().getResource(CP_BASE + r);
+            if (url != null) return new Image(url.toExternalForm());
+
+            // 2. Filesystem — workdir = client/
+            File f = new File("../sprites/output/" + r);
+            if (f.exists()) return new Image(f.toURI().toString());
+
+            // 3. Filesystem — workdir = racine projet
+            f = new File("sprites/output/" + r);
+            if (f.exists()) return new Image(f.toURI().toString());
+
+            throw new RuntimeException("Sprite introuvable : " + relative);
+        });
+    }
+
+    // --- Personnages ---
+    // Nommage : {N|D|W|E}_{0|1|2}.png  +  R_0.png (idle)
+
+    public Image getCharacterWalking(int charId, Direction dir, int frame) {
+        String code = switch (dir) {
+            case UP    -> "N";
+            case DOWN  -> "D";
+            case LEFT  -> "W";
+            case RIGHT -> "E";
+        };
+        return load("characters/" + charId + "/" + code + "_" + frame + ".png");
+    }
+
+    public Image getCharacterIdle(int charId) {
+        return load("characters/" + charId + "/R_0.png");
+    }
+
+    // --- Bombes : B_0 … B_19 (20 frames) ---
+
+    public Image getBomb(int frame) {
+        return load("bomb/B_" + frame + ".png");
+    }
+
+    // --- Explosions : explosion_{variant}_{frame}, 8 variants × 14 frames ---
+
+    public Image getExplosion(int variant, int frame) {
+        return load("explosions/explosion_" + variant + "_" + frame + ".png");
+    }
+
+    // --- Sol : ground_01 … ground_06 ---
+
+    public Image getGround(int variant) {
+        return load("ground/ground_01.png");
+    }
+
+    // --- Murs : block_01 … block_08 ---
+
+    public Image getWall(int variant) {
+        return load("walls/block_01.png");
+    }
+}

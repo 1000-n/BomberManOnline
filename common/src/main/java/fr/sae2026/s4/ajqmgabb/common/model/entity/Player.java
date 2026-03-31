@@ -80,4 +80,6 @@ public class Player {
     public int  getAvailableBombs() { return availableBombs; }
     public int  getBombRange()      { return bombRange; }
     public long getBombRechargeMs() { return bombRechargeMs; }
+    /** Alias de getAvailableBombs() — utilisé par les stratégies IA. */
+    public int  getBombCount()      { return availableBombs; }
 }
