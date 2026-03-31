@@ -20,7 +20,7 @@ import java.util.List;
  */
 public class BombView extends Bomb {
 
-    private static final int BOMB_FRAMES = 20; // B_0 … B_19
+    private static final int BOMB_FRAMES = 28; // B2_0 … B2_27
 
     private final int explosionVariant;
 
