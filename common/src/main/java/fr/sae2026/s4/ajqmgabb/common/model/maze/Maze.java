@@ -3,6 +3,7 @@ package fr.sae2026.s4.ajqmgabb.common.model.maze;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 public class Maze {
 
@@ -17,7 +18,13 @@ public class Maze {
         for (int x = 0; x < width; x++)
             for (int y = 0; y < height; y++){
                 if(!isBorder(x,y)){
-                    cells[x][y] = new Cell(x, y, CellType.DESTRUCTIBLE_WALL);
+                    Random r = new Random();
+                    // 1 chance sur 3 que le mur soit destructible pour avoir environ 1/3 de murs destructibles
+                    if((r.nextInt() % 3) == 0){
+                        cells[x][y] = new Cell(x, y, CellType.DESTRUCTIBLE_WALL);
+                    }
+                    else cells[x][y] = new Cell(x, y, CellType.WALL);
+
                 }
                 else cells[x][y] = new Cell(x, y, CellType.WALL);
             }

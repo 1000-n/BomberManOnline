@@ -268,12 +268,12 @@ public class App extends Application {
             public void handle(long now) {
                 long nowMs = now / 1_000_000;
                 update(now, nowMs);
-                if (!gameOver) {
-                    renderer.render(
-                        canvas.getGraphicsContext2D(),
-                        maze, allPlayers, bombs, explosions, nowMs
-                    );
-                }
+                // Toujours rendre, même sur la frame du game over,
+                // pour que les cadavres s'affichent avant l'écran de fin.
+                renderer.render(
+                    canvas.getGraphicsContext2D(),
+                    maze, allPlayers, bombs, explosions, nowMs
+                );
             }
         };
         activeTimer.start();
@@ -293,7 +293,7 @@ public class App extends Application {
             else if (pressed.contains(KeyCode.RIGHT)) dir = Direction.RIGHT;
 
             if (dir != null) {
-                player.move(dir, maze, new ArrayList<>(bombs));
+                player.move(dir, maze, new ArrayList<>(bombs), allPlayers);
                 lastMoveNs = now;
             }
         }
@@ -312,12 +312,11 @@ public class App extends Application {
             for (AIPlayer ai : aiPlayers) {
                 if (!ai.getPlayer().isAlive()) continue;
                 switch (ai.act(state)) {
-                    case MOVE_UP    -> ai.getPlayer().move(Direction.UP,    maze, bombsForAI);
-                    case MOVE_DOWN  -> ai.getPlayer().move(Direction.DOWN,  maze, bombsForAI);
-                    case MOVE_LEFT  -> ai.getPlayer().move(Direction.LEFT,  maze, bombsForAI);
-                    case MOVE_RIGHT -> ai.getPlayer().move(Direction.RIGHT, maze, bombsForAI);
+                    case MOVE_UP    -> ai.getPlayer().move(Direction.UP,    maze, bombsForAI, allPlayers);
+                    case MOVE_DOWN  -> ai.getPlayer().move(Direction.DOWN,  maze, bombsForAI, allPlayers);
+                    case MOVE_LEFT  -> ai.getPlayer().move(Direction.LEFT,  maze, bombsForAI, allPlayers);
+                    case MOVE_RIGHT -> ai.getPlayer().move(Direction.RIGHT, maze, bombsForAI, allPlayers);
                     case PLACE_BOMB -> {
-                        // Les IA sont des PlayerView → placeBomb() retourne BombView
                         Bomb b = ai.getPlayer().placeBomb(nowMs);
                         if (b instanceof BombView bv) bombs.add(bv);
                     }

@@ -25,21 +25,36 @@ public class SpriteLoader {
     private final Map<String, Image> cache = new HashMap<>();
 
     private Image load(String relative) {
-        return cache.computeIfAbsent(relative, r -> {
-            // 1. Classpath (build Maven)
-            var url = getClass().getResource(CP_BASE + r);
-            if (url != null) return new Image(url.toExternalForm());
+        if (cache.containsKey(relative)) return cache.get(relative);
 
-            // 2. Filesystem — workdir = client/
-            File f = new File("../sprites/output/" + r);
-            if (f.exists()) return new Image(f.toURI().toString());
+        // 1. Classpath (build Maven)
+        var url = getClass().getResource(CP_BASE + relative);
+        if (url != null) {
+            Image img = new Image(url.toExternalForm());
+            cache.put(relative, img);
+            return img;
+        }
 
-            // 3. Filesystem — workdir = racine projet
-            f = new File("sprites/output/" + r);
-            if (f.exists()) return new Image(f.toURI().toString());
+        // 2. Filesystem — workdir = client/
+        File f = new File("../sprites/output/" + relative);
+        if (f.exists()) {
+            Image img = new Image(f.toURI().toString());
+            cache.put(relative, img);
+            return img;
+        }
 
-            throw new RuntimeException("Sprite introuvable : " + relative);
-        });
+        // 3. Filesystem — workdir = racine projet
+        f = new File("sprites/output/" + relative);
+        if (f.exists()) {
+            Image img = new Image(f.toURI().toString());
+            cache.put(relative, img);
+            return img;
+        }
+
+        // Sprite manquant : on met null en cache pour ne pas retenter à chaque frame
+        System.err.println("[SpriteLoader] Sprite introuvable : " + relative);
+        cache.put(relative, null);
+        return null;
     }
 
     // --- Personnages ---
@@ -78,12 +93,12 @@ public class SpriteLoader {
     // --- Sol : ground_01 … ground_06 ---
 
     public Image getGround(int variant) {
-        return load("ground/ground_06.png");
+        return load("ground/ground_05.png");
     }
 
     // --- Murs : block_01 … block_08 ---
 
     public Image getWall(int variant) {
-        return load("walls/block_04.png");
+        return load(String.format("walls/block_%02d.png", variant));
     }
 }

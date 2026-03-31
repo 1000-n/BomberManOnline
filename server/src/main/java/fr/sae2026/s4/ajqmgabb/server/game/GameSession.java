@@ -131,7 +131,7 @@ public class GameSession extends Thread {
             Player p = findPlayer(input.playerId());
             if (p == null || !p.isAlive()) continue;
             switch (input) {
-                case PlayerInput.Move m -> p.move(m.direction(), maze, activeBombs);
+                case PlayerInput.Move m -> p.move(m.direction(), maze, activeBombs, players);
                 case PlayerInput.PlaceBomb ignored -> {
                     Bomb bomb = p.placeBomb(nowMs);
                     if (bomb != null) activeBombs.add(bomb);
