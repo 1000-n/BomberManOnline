@@ -149,25 +149,29 @@ public class GameRenderer {
 
     private void drawPlayers(GraphicsContext gc, List<? extends Player> players, long nowMs) {
         for (Player p : players) {
-            if (!p.isAlive()) {
-                drawDeathCross(gc, p.getX() * TILE, p.getY() * TILE);
-                continue;
-            }
-
-            Image img;
             if (p instanceof PlayerView pv) {
-                img = pv.isWalking()
+                double vx = pv.getVisualX();
+                double vy = pv.getVisualY();
+                if (!p.isAlive()) {
+                    drawSprite(gc, sprites.getCharacterDeath(pv.getCharId(), pv.getDeathFrame(nowMs)), vx, vy);
+                    continue;
+                }
+                Image img = pv.isWalking()
                     ? sprites.getCharacterWalking(pv.getCharId(), pv.getLastDir(), pv.getSpriteFrame())
-                    : sprites.getCharacterIdle(pv.getCharId());
+                    : sprites.getCharacterWalking(pv.getCharId(), pv.getLastDir(), 0);
+                drawSprite(gc, img, vx, vy);
             } else {
                 // Fallback si Player brut (mode test sans View)
-                img = sprites.getCharacterIdle(0);
+                if (!p.isAlive()) {
+                    drawDeathCross(gc, p.getX() * TILE, p.getY() * TILE);
+                    continue;
+                }
+                drawSprite(gc, sprites.getCharacterIdle(0), p.getX() * TILE, p.getY() * TILE);
             }
-            drawSprite(gc, img, p.getX() * TILE, p.getY() * TILE);
         }
     }
 
-    private void drawDeathCross(GraphicsContext gc, int px, int py) {
+    private void drawDeathCross(GraphicsContext gc, double px, double py) {
         gc.setStroke(Color.RED);
         gc.setLineWidth(3);
         gc.strokeLine(px + 6, py + 6, px + TILE - 6, py + TILE - 6);
@@ -204,7 +208,7 @@ public class GameRenderer {
     // Utilitaire
     // -----------------------------------------------------------------------
 
-    private void drawSprite(GraphicsContext gc, Image img, int px, int py) {
+    private void drawSprite(GraphicsContext gc, Image img, double px, double py) {
         gc.drawImage(img, px, py, TILE, TILE);
     }
 }
