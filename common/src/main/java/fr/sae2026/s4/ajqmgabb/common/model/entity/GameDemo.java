@@ -9,7 +9,7 @@ import java.util.List;
 public class GameDemo {
 
     public static void main(String[] args) {
-        Maze maze = new DFSMazeFactory(42).create(11, 11);
+        Maze maze = new DFSMazeFactory(42).create(11, 11, 4);
         System.out.println("=== Labyrinthe ===");
         System.out.println(maze);
 

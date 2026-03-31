@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox prefHeight="400.0" prefWidth="600.0" spacing="10.0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="fr.sae2026.s4.ajqmgabb.client.controllers.WaitingRoomController">
+    <Label fx:id="arenaTitle" alignment="CENTER" maxWidth="1.7976931348623157E308" style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-padding: 10 0 0 0;" text="Arène-0" />
+    <HBox spacing="10.0" VBox.vgrow="ALWAYS" style="-fx-padding: 0 10 0 10;">
+        <ListView fx:id="playerListView" prefWidth="200.0" HBox.hgrow="ALWAYS" />
+        <VBox spacing="5.0" HBox.hgrow="ALWAYS">
+            <TextArea fx:id="chatArea" editable="false" wrapText="true" VBox.vgrow="ALWAYS" />
+            <HBox spacing="5.0">
+                <TextField fx:id="chatInput" HBox.hgrow="ALWAYS" onAction="#sendMessage" promptText="Écrivez votre message ici..." />
+                <Button mnemonicParsing="false" text="Envoyer" onAction="#sendMessage" />
+            </HBox>
+        </VBox>
+    </HBox>
+    <HBox alignment="CENTER" style="-fx-padding: 10;">
+        <Button mnemonicParsing="false" text="Quitter le salon" onAction="#leaveRoom" />
+        <Region HBox.hgrow="ALWAYS" />
+        <Button fx:id="readyButton" mnemonicParsing="false" text="Prêt" onAction="#toggleReady" style="-fx-font-weight: bold;" />
+    </HBox>
+</VBox>

@@ -10,7 +10,8 @@ public interface MazeFactory {
      *
      * @param width  largeur en cellules (doit être impair)
      * @param height hauteur en cellules (doit être impair)
+     * @param playerCount nombre de joueurs dans la partie (doit être superieur à 2)
      * @return un Maze prêt à l'emploi avec des spawn points placés
      */
-    Maze create(int width, int height);
+    Maze create(int width, int height, int playerCount);
 }

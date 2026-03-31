@@ -1,0 +1,80 @@
+package fr.sae2026.s4.ajqmgabb.server.lobby;
+
+import fr.sae2026.s4.ajqmgabb.common.network.LobbyUpdateMessage;
+import fr.sae2026.s4.ajqmgabb.common.network.Message;
+import fr.sae2026.s4.ajqmgabb.server.game.GameSession;
+import fr.sae2026.s4.ajqmgabb.server.network.ClientHandler;
+
+import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * Représente un salon d'attente ou une partie en cours.
+ * Thread-safe : addPlayer/removePlayer/setReady/recordAck sont synchronized.
+ */
+public class Lobby {
+
+    public static final int MAX_PLAYERS = 4;
+
+    private final String id;
+    private final String name;
+    private final List<ClientHandler>  players      = new CopyOnWriteArrayList<>();
+    private final Set<ClientHandler>   readyPlayers = Collections.synchronizedSet(new HashSet<>());
+    private final Set<ClientHandler>   ackedPlayers = Collections.synchronizedSet(new HashSet<>());
+    private volatile LobbyState state = LobbyState.WAITING;
+    private volatile GameSession gameSession;
+
+    public Lobby(String id, String name) {
+        this.id   = id;
+        this.name = name;
+    }
+
+    public String     getId()           { return id; }
+    public String     getName()         { return name; }
+    public int        getPlayerCount()  { return players.size(); }
+    public int        getMaxPlayers()   { return MAX_PLAYERS; }
+    public LobbyState getState()        { return state; }
+    public void       setState(LobbyState s) { this.state = s; }
+    public GameSession getGameSession()               { return gameSession; }
+    public void        setGameSession(GameSession gs) { this.gameSession = gs; }
+    public List<ClientHandler> getPlayers() { return players; }
+
+    /** @return true si le joueur a bien été ajouté */
+    public synchronized boolean addPlayer(ClientHandler player) {
+        if (players.size() >= MAX_PLAYERS || state != LobbyState.WAITING) return false;
+        players.add(player);
+        return true;
+    }
+
+    public synchronized void removePlayer(ClientHandler player) {
+        players.remove(player);
+        readyPlayers.remove(player);
+        ackedPlayers.remove(player);
+    }
+
+    /** @return true si tous les joueurs sont prêts (et >= 2) */
+    public synchronized boolean setReady(ClientHandler player) {
+        readyPlayers.add(player);
+        return players.size() >= 2 && readyPlayers.containsAll(players);
+    }
+
+    /** @return true si tous les ACK sont reçus */
+    public synchronized boolean recordAck(ClientHandler player) {
+        ackedPlayers.add(player);
+        return ackedPlayers.containsAll(players);
+    }
+
+    /** Diffuse un message à tous les membres du salon. */
+    public void broadcast(Message msg) {
+        for (ClientHandler p : players) p.send(msg);
+    }
+
+    public synchronized LobbyUpdateMessage buildUpdateMessage() {
+        String[]  pseudos = players.stream().map(ClientHandler::getPseudo).toArray(String[]::new);
+        boolean[] ready   = new boolean[players.size()];
+        for (int i = 0; i < players.size(); i++) {
+            ready[i] = readyPlayers.contains(players.get(i));
+        }
+        return new LobbyUpdateMessage(id, pseudos, ready, MAX_PLAYERS);
+    }
+}

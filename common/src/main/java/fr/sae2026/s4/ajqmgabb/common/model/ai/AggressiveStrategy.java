@@ -1,6 +1,8 @@
 package fr.sae2026.s4.ajqmgabb.common.model.ai;
 
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
+
+import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 import java.util.List;
 
 /**
@@ -16,7 +18,7 @@ public class AggressiveStrategy extends AbstractAIStrategy {
 
         Player target = nearest(self, enemies);
 
-        if (isAdjacent(self, target) && self.getBombCount() > 0)
+        if (isAdjacent(self, target) && self.getAvailableBombs() > 0)
             return Action.PLACE_BOMB;
 
         return moveToward(self, target, state);

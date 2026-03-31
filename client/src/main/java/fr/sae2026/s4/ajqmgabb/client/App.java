@@ -1,10 +1,25 @@
 package fr.sae2026.s4.ajqmgabb.client;
 
+
 import fr.sae2026.s4.ajqmgabb.client.audio.AudioManager;
 import fr.sae2026.s4.ajqmgabb.client.model.BombView;
 import fr.sae2026.s4.ajqmgabb.client.model.ExplosionView;
 import fr.sae2026.s4.ajqmgabb.client.model.PlayerView;
 import fr.sae2026.s4.ajqmgabb.client.render.GameRenderer;
+
+import javafx.animation.AnimationTimer;
+import javafx.application.Application;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
+import javafx.stage.Stage;
+import fr.sae2026.s4.ajqmgabb.common.model.entity.Bomb;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Direction;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Explosion;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
@@ -26,6 +41,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -51,6 +67,11 @@ public class App extends Application {
     private static final long MOVE_COOLDOWN_NS = 150000000L;
     private static final long BOMB_COOLDOWN_NS = 300000000L;
 
+    private static Scene scene;
+    private static Stage mainStage;
+    private static App instance;
+    private static final int TILE = 40;
+
     private Maze         maze;
     private PlayerView   player;
     private GameRenderer renderer;
@@ -64,58 +85,49 @@ public class App extends Application {
 
     @Override
     public void start(Stage stage) {
-        maze     = new DFSMazeFactory().create(11, 11);
-        player   = new PlayerView(1, 1, 1, 0);
-        renderer = new GameRenderer(maze);
-
-        Canvas canvas = new Canvas(renderer.canvasWidth(), renderer.canvasHeight());
-
-        // --- Barre de volume ---
-        AudioManager audio = AudioManager.getInstance();
-
-        // Bouton mute/unmute — le texte change selon l'état
-        Button muteBtn = new Button("🔊");
-        muteBtn.setStyle("-fx-font-size: 16; -fx-background-color: #444466; -fx-text-fill: white; -fx-cursor: hand;");
-        muteBtn.setOnAction(e -> {
-            audio.toggleMute();
-            muteBtn.setText(audio.isMuted() ? "🔇" : "🔊");
-        });
-
-        Label volLabel = new Label("Volume");
-        volLabel.setTextFill(Color.WHITE);
-        volLabel.setStyle("-fx-font-family: Monospaced; -fx-font-size: 13;");
-
-        // Slider 0-100, valeur initiale 50 — divisé par 100 pour AudioManager (0.0-1.0)
-        Slider volSlider = new Slider(0, 100, 50);
-        volSlider.setPrefWidth(160);
-        volSlider.setShowTickMarks(false);
-        // Bloque uniquement les flèches sur le slider — la souris reste fonctionnelle
-        volSlider.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == KeyCode.LEFT  || e.getCode() == KeyCode.RIGHT ||
-                e.getCode() == KeyCode.UP    || e.getCode() == KeyCode.DOWN) {
-                e.consume();
-            }
-        });
-        volSlider.setStyle("-fx-control-inner-background: #444466;");
-        volSlider.valueProperty().addListener((obs, oldVal, newVal) ->
-            audio.setVolume(newVal.doubleValue() / 100.0)
-        );
-
-        HBox volumeBar = new HBox(10, muteBtn, volLabel, volSlider);
-        volumeBar.setAlignment(Pos.CENTER_LEFT);
-        volumeBar.setPadding(new Insets(6, 12, 6, 12));
-        volumeBar.setStyle("-fx-background-color: #1a1a2e;");
-
-        VBox root = new VBox(canvas, volumeBar);
-
-        Scene scene = new Scene(root);
-        scene.addEventFilter(KeyEvent.KEY_PRESSED,  e -> pressed.add(e.getCode()));
-        scene.addEventFilter(KeyEvent.KEY_RELEASED, e -> pressed.remove(e.getCode()));
-
-        // --- Musique d'ambiance ---
-        audio.play();
-
         // --- Boucle de jeu ---
+        instance = this;
+        mainStage = stage;
+        scene = new Scene(loadFXML("MainMenu"), 600, 400);
+        stage.setTitle("Bomberman - Launcher");
+        stage.setScene(scene);
+        stage.setResizable(false);
+        stage.show();
+    }
+
+    public static void setRoot(String fxml) throws IOException {
+        scene.setRoot(loadFXML(fxml));
+        mainStage.setWidth(600);
+        mainStage.setHeight(400);
+    }
+
+    private static Parent loadFXML(String fxml) throws IOException {
+        FXMLLoader fxmlLoader = new FXMLLoader(App.class.getResource("/" + fxml + ".fxml"));
+        return fxmlLoader.load();
+    }
+
+    public static void launchLocalGame(int width, int height, int totalPlayers) {
+        if (instance != null) {
+            instance.initGameLoop(width, height, totalPlayers);
+        }
+    }
+
+    private void initGameLoop(int width, int height, int totalPlayers) {
+        maze   = new DFSMazeFactory().create(width, height, totalPlayers);
+        player = new Player(1, 1, 1);
+        bombs.clear();
+        explosions.clear();
+        pressed.clear();
+        int canvasW = maze.getWidth()  * TILE;
+        int canvasH = maze.getHeight() * TILE + 50; // 50 px de HUD
+        Canvas canvas = new Canvas(canvasW, canvasH);
+        scene.setRoot(new VBox(canvas));
+        mainStage.setWidth(canvasW);
+        mainStage.setHeight(canvasH + 30);
+        mainStage.setTitle("Bomberman — Flèches : déplacer | Espace : bombe");
+        scene.setOnKeyPressed(e  -> pressed.add(e.getCode()));
+        scene.setOnKeyReleased(e -> pressed.remove(e.getCode()));
+
         new AnimationTimer() {
             @Override
             public void handle(long now) {
@@ -132,12 +144,14 @@ public class App extends Application {
             }
         }.start();
 
+
         stage.setTitle("Bomberman — Flèches : déplacer | Espace : bombe");
         stage.setScene(scene);
         stage.setOnCloseRequest(e -> audio.stop());
         stage.show();
         stage.sizeToScene(); // dimensionne après layout pour inclure la barre de volume
         stage.setResizable(false);
+
     }
 
     // -----------------------------------------------------------------------
