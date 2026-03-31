@@ -154,8 +154,14 @@ public class PlayerView extends Player {
     // Accesseurs visuels
     // -----------------------------------------------------------------------
 
-    public int       getCharId()      { return charId; }
-    public Direction getLastDir()     { return lastDir; }
+    /** Mise à jour serveur autoritaire (mode en ligne) : position + PV. */
+    public void syncFromServer(int x, int y, int hp) {
+        setPosition(x, y);
+        setHp(hp);
+    }
+
+    public int       getCharId()     { return charId; }
+    public Direction getLastDir()    { return lastDir; }
     public int       getSpriteFrame() { return spriteFrame; }
     public boolean   isWalking()      { return isWalking; }
     public double    getVisualX()     { return visualX; }
