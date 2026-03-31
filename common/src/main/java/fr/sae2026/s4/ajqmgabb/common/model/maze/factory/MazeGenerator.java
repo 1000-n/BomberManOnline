@@ -1,8 +1,8 @@
-package fr.sae2026.s4.ajqmgabb.common.model.factory;
+package fr.sae2026.s4.ajqmgabb.common.model.maze.factory;
 
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 
-public interface MazeFactory {
+public interface MazeGenerator {
 
     /**
      * Génère un labyrinthe parfait (chaque cellule accessible depuis n'importe quelle autre).

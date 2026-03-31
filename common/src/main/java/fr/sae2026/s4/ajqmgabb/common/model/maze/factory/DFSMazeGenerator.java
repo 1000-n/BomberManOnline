@@ -1,4 +1,4 @@
-package fr.sae2026.s4.ajqmgabb.common.model.factory;
+package fr.sae2026.s4.ajqmgabb.common.model.maze.factory;
 
 
 import fr.sae2026.s4.ajqmgabb.common.model.maze.CellType;
@@ -19,14 +19,14 @@ import java.util.Random;
  *    en abattant le mur intermédiaire.
  *  - Produit des labyrinthes avec de longs couloirs sinueux.
  */
-public class DFSMazeFactory implements MazeFactory {
+public class DFSMazeGenerator implements MazeGenerator {
 
     private static final int[][] DIRS = {{0,-2},{0,2},{-2,0},{2,0}};
 
     private final Random random;
 
-    public DFSMazeFactory() { this.random = new Random(); }
-    public DFSMazeFactory(long seed) { this.random = new Random(seed); }
+    public DFSMazeGenerator() { this.random = new Random(); }
+    public DFSMazeGenerator(long seed) { this.random = new Random(seed); }
 
     @Override
     public Maze create(int width, int height, int playerCount) {

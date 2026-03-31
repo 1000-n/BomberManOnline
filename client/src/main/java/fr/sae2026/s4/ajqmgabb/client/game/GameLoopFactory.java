@@ -3,9 +3,12 @@ package fr.sae2026.s4.ajqmgabb.client.game;
 import fr.sae2026.s4.ajqmgabb.client.model.PlayerView;
 import fr.sae2026.s4.ajqmgabb.common.model.ai.*;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
-import fr.sae2026.s4.ajqmgabb.common.model.factory.DFSMazeFactory;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.DFSMazeGenerator;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.CellType;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.GenerationAlgorithm;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.MazeFactory;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.MazeGenerator;
 import fr.sae2026.s4.ajqmgabb.common.network.GameInitMessage;
 
 import java.util.ArrayList;
@@ -19,6 +22,8 @@ import java.util.List;
  */
 public final class GameLoopFactory {
 
+    private static final GenerationAlgorithm ALGO = GenerationAlgorithm.DFS;
+
     private GameLoopFactory() {}
 
     // -----------------------------------------------------------------------
@@ -28,7 +33,7 @@ public final class GameLoopFactory {
     public static OfflineGameLoop createOffline(int width, int height,
                                                 int humanCount, int aiCount,
                                                 String iaType) {
-        Maze maze = new DFSMazeFactory().create(width, height, humanCount + aiCount);
+        Maze maze = MazeFactory.createMaze(width, height, humanCount + aiCount, ALGO);
         var spawns = maze.getSpawnPoints();
 
         List<Player>   allPlayers = new ArrayList<>();
