@@ -36,6 +36,21 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- Inclut le dossier sprites/ racine dans le classpath sous /sprites/ -->
+            <resource>
+                <directory>${project.basedir}/../sprites</directory>
+                <targetPath>sprites</targetPath>
+            </resource>
+            <!-- Inclut le dossier audio/ racine dans le classpath sous /audio/ -->
+            <resource>
+                <directory>${project.basedir}/../audio</directory>
+                <targetPath>audio</targetPath>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.openjfx</groupId>

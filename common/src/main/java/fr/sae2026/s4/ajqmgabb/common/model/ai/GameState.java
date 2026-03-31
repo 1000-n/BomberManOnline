@@ -8,8 +8,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Snapshot de l'état de jeu fourni aux stratégies IA.
- * Donne accès à la carte, aux joueurs et aux bombes actives.
+ * Snapshot de l'état du jeu transmis aux stratégies IA à chaque tick.
+ * Contient tout ce dont une IA a besoin pour décider : labyrinthe, joueurs, bombes.
  */
 public class GameState {
 
@@ -23,7 +23,7 @@ public class GameState {
         this.bombs   = bombs;
     }
 
-    /** Retourne tous les joueurs vivants sauf self. */
+    /** Retourne tous les joueurs vivants sauf {@code self}. */
     public List<Player> getEnemies(Player self) {
         return players.stream()
                 .filter(p -> p != self && p.isAlive())
@@ -44,4 +44,18 @@ public class GameState {
                 .map(b -> new int[]{b.getX(), b.getY(), b.getRange()})
                 .collect(Collectors.toList());
     }
+
+    /** Vérifie si la case (x, y) est franchissable (pas de mur ni de bombe). */
+    public boolean isPassable(int x, int y) {
+        if (!maze.inBounds(x, y)) return false;
+        if (!maze.getCell(x, y).isPassable()) return false;
+        for (Bomb b : bombs) {
+            if (!b.hasExploded() && b.getX() == x && b.getY() == y) return false;
+        }
+        return true;
+    }
+
+    public Maze         getMaze()    { return maze; }
+    public List<Player> getPlayers() { return players; }
+    public List<Bomb>   getBombs()   { return bombs; }
 }

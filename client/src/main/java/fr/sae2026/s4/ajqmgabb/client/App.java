@@ -1,5 +1,12 @@
 package fr.sae2026.s4.ajqmgabb.client;
 
+
+import fr.sae2026.s4.ajqmgabb.client.audio.AudioManager;
+import fr.sae2026.s4.ajqmgabb.client.model.BombView;
+import fr.sae2026.s4.ajqmgabb.client.model.ExplosionView;
+import fr.sae2026.s4.ajqmgabb.client.model.PlayerView;
+import fr.sae2026.s4.ajqmgabb.client.render.GameRenderer;
+
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
@@ -18,6 +25,21 @@ import fr.sae2026.s4.ajqmgabb.common.model.entity.Explosion;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 import fr.sae2026.s4.ajqmgabb.common.model.factory.DFSMazeFactory;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
+import javafx.animation.AnimationTimer;
+import javafx.application.Application;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Scene;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.Slider;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.stage.Stage;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -26,31 +48,44 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Version locale jouable — vérifie les mécaniques en conditions réelles.
- * Contrôles : flèches directionnelles = déplacement | Espace = bombe
+ * Point d'entrée JavaFX — version locale jouable.
+ *
+ * Structure de la scène :
+ *   VBox
+ *    ├── Canvas  (rendu jeu via GameRenderer)
+ *    └── HBox    (barre de volume : label + Slider)
+ *
+ * Le Slider est un composant JavaFX natif placé SOUS le canvas dans la VBox.
+ * On ne peut pas le dessiner sur le Canvas (ce ne sont pas des primitives
+ * graphiques), donc on l'intègre dans le layout JavaFX classique.
+ * Le slider bind sa valeur directement à AudioManager.setVolume().
+ *
+ * La musique démarre dès le lancement et boucle indéfiniment via AudioManager.
  */
 public class App extends Application {
+
+    private static final long MOVE_COOLDOWN_NS = 150000000L;
+    private static final long BOMB_COOLDOWN_NS = 300000000L;
 
     private static Scene scene;
     private static Stage mainStage;
     private static App instance;
     private static final int TILE = 40;
 
-    // --- État du jeu ---
-    private Maze          maze;
-    private Player        player;
-    private List<Bomb>      bombs      = new ArrayList<>();
-    private List<Explosion> explosions = new ArrayList<>();
+    private Maze         maze;
+    private PlayerView   player;
+    private GameRenderer renderer;
 
-    // --- Input ---
-    private final Set<KeyCode> pressed = new HashSet<>();
-    private long lastMoveNs  = 0;
-    private long lastBombNs  = 0;
-    private static final long MOVE_COOLDOWN_NS = 150000000L; // 150 ms
-    private static final long BOMB_COOLDOWN_NS = 300000000L; // 300 ms
+    private final List<BombView>      bombs      = new ArrayList<>();
+    private final List<ExplosionView> explosions = new ArrayList<>();
+    private final Set<KeyCode>        pressed    = new HashSet<>();
+
+    private long lastMoveNs = 0;
+    private long lastBombNs = 0;
 
     @Override
-    public void start(Stage stage) throws IOException {
+    public void start(Stage stage) {
+        // --- Boucle de jeu ---
         instance = this;
         mainStage = stage;
         scene = new Scene(loadFXML("MainMenu"), 600, 400);
@@ -92,25 +127,40 @@ public class App extends Application {
         mainStage.setTitle("Bomberman — Flèches : déplacer | Espace : bombe");
         scene.setOnKeyPressed(e  -> pressed.add(e.getCode()));
         scene.setOnKeyReleased(e -> pressed.remove(e.getCode()));
+
         new AnimationTimer() {
             @Override
             public void handle(long now) {
-                update(now);
-                render(canvas.getGraphicsContext2D());
+                long nowMs = now / 1000000;
+                update(now, nowMs);
+                renderer.render(
+                    canvas.getGraphicsContext2D(),
+                    maze,
+                    List.of(player),
+                    bombs,
+                    explosions,
+                    nowMs
+                );
             }
         }.start();
+
+
+        stage.setTitle("Bomberman — Flèches : déplacer | Espace : bombe");
+        stage.setScene(scene);
+        stage.setOnCloseRequest(e -> audio.stop());
+        stage.show();
+        stage.sizeToScene(); // dimensionne après layout pour inclure la barre de volume
+        stage.setResizable(false);
+
     }
 
     // -----------------------------------------------------------------------
-    // Logique de jeu
+    // Boucle de jeu
     // -----------------------------------------------------------------------
 
-    private void update(long now) {
+    private void update(long now, long nowMs) {
         if (!player.isAlive()) return;
 
-        long nowMs = now / 1000000;
-
-        // Déplacement
         if (now - lastMoveNs > MOVE_COOLDOWN_NS) {
             Direction dir = null;
             if      (pressed.contains(KeyCode.UP))    dir = Direction.UP;
@@ -119,39 +169,35 @@ public class App extends Application {
             else if (pressed.contains(KeyCode.RIGHT)) dir = Direction.RIGHT;
 
             if (dir != null) {
-                player.move(dir, maze, bombs);
+                player.move(dir, maze, new ArrayList<>(bombs));
                 lastMoveNs = now;
             }
         }
 
-        // Pose de bombe
         if (pressed.contains(KeyCode.SPACE) && now - lastBombNs > BOMB_COOLDOWN_NS) {
-            Bomb b = player.placeBomb(nowMs);
+            BombView b = player.placeBomb(nowMs);
             if (b != null) bombs.add(b);
             lastBombNs = now;
         }
 
-        // Recharge des slots
         player.update(nowMs);
 
-        // Mise à jour des bombes — collecte les nouvelles explosions
         List<Player> players = List.of(player);
-        List<Explosion> nouvelles = new ArrayList<>();
+        List<ExplosionView> nouvelles = new ArrayList<>();
 
-        for (Bomb b : bombs) {
-            Explosion exp = b.update(nowMs, maze, players);
+        for (BombView b : bombs) {
+            ExplosionView exp = b.update(nowMs, maze, players);
             if (exp != null) nouvelles.add(exp);
         }
 
-        // Réactions en chaîne
         boolean chain = true;
         while (chain) {
             chain = false;
-            for (Bomb b : bombs) {
+            for (BombView b : bombs) {
                 if (b.hasExploded()) continue;
-                for (Explosion exp : nouvelles) {
+                for (ExplosionView exp : nouvelles) {
                     if (exp.containsCell(b.getX(), b.getY())) {
-                        Explosion triggered = b.triggerChain(nowMs, maze, players);
+                        ExplosionView triggered = b.triggerChain(nowMs, maze, players);
                         if (triggered != null) { nouvelles.add(triggered); chain = true; }
                         break;
                     }
@@ -160,73 +206,7 @@ public class App extends Application {
         }
 
         explosions.addAll(nouvelles);
-        bombs.removeIf(Bomb::hasExploded);
+        bombs.removeIf(BombView::hasExploded);
         explosions.removeIf(exp -> !exp.isActive(nowMs));
-    }
-
-    // -----------------------------------------------------------------------
-    // Rendu
-    // -----------------------------------------------------------------------
-
-    private void render(GraphicsContext gc) {
-        gc.setFill(Color.BLACK);
-        gc.fillRect(0, 0, gc.getCanvas().getWidth(), gc.getCanvas().getHeight());
-
-        // Labyrinthe
-        for (int x = 0; x < maze.getWidth(); x++) {
-            for (int y = 0; y < maze.getHeight(); y++) {
-                Color c = switch (maze.getCell(x, y).getType()) {
-                    case WALL              -> Color.web("#555555");
-                    case DESTRUCTIBLE_WALL -> Color.SADDLEBROWN;
-                    case FLOOR             -> Color.web("#cccccc");
-                    case SPAWN             -> Color.LIGHTGREEN;
-                };
-                gc.setFill(c);
-                gc.fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
-            }
-        }
-
-        // Explosions
-        for (Explosion exp : explosions) {
-            for (int[] cell : exp.getAffectedCells()) {
-                gc.setFill(Color.ORANGE);
-                gc.fillRect(cell[0] * TILE + 1, cell[1] * TILE + 1, TILE - 2, TILE - 2);
-            }
-        }
-
-        // Bombes
-        for (Bomb b : bombs) {
-            gc.setFill(Color.BLACK);
-            gc.fillOval(b.getX() * TILE + 6, b.getY() * TILE + 6, TILE - 12, TILE - 12);
-            gc.setStroke(Color.WHITE);
-            gc.setLineWidth(2);
-            gc.strokeOval(b.getX() * TILE + 6, b.getY() * TILE + 6, TILE - 12, TILE - 12);
-        }
-
-        // Joueur
-        if (player.isAlive()) {
-            gc.setFill(Color.DODGERBLUE);
-            gc.fillOval(player.getX() * TILE + 4, player.getY() * TILE + 4, TILE - 8, TILE - 8);
-        } else {
-            // Croix mort
-            gc.setStroke(Color.RED);
-            gc.setLineWidth(3);
-            int px = player.getX() * TILE, py = player.getY() * TILE;
-            gc.strokeLine(px + 6, py + 6, px + TILE - 6, py + TILE - 6);
-            gc.strokeLine(px + TILE - 6, py + 6, px + 6, py + TILE - 6);
-        }
-
-        // HUD
-        int hudY = maze.getHeight() * TILE;
-        gc.setFill(Color.web("#222222"));
-        gc.fillRect(0, hudY, gc.getCanvas().getWidth(), 50);
-        gc.setFill(Color.WHITE);
-        gc.setFont(Font.font("Monospaced", 16));
-
-        String status = player.isAlive()
-                ? "PV: " + player.getHp() + "/" + player.getMaxHp()
-                + "   Bombes: " + player.getAvailableBombs() + "/" + player.getMaxBombs()
-                : "MORT — ferme et relance pour rejouer";
-        gc.fillText(status, 10, hudY + 32);
     }
 }
