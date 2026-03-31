@@ -30,11 +30,6 @@ public class GameState {
                 .collect(Collectors.toList());
     }
 
-    /** Retourne true si la case est dans les limites et passable. */
-    public boolean isPassable(int x, int y) {
-        return maze.inBounds(x, y) && maze.getCell(x, y).isPassable();
-    }
-
     /**
      * Retourne les bombes actives sous forme de tableaux int[3] = {x, y, range}.
      */
