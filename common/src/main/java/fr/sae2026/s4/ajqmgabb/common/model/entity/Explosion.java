@@ -5,7 +5,7 @@ import java.util.List;
 
 public class Explosion {
 
-    public static final long DEFAULT_DURATION_MS = 500L;
+    public static final long DEFAULT_DURATION_MS = 1000L;
 
     private final List<int[]> affectedCells;
     private final long createdAt;
