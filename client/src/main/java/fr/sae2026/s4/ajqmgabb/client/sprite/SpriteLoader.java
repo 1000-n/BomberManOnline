@@ -63,11 +63,20 @@ public class SpriteLoader {
         return load("characters/" + charId + "/R_0.png");
     }
 
-    // --- Bombes : B_0 … B_19 (20 frames) ---
+    // --- Bombes : B2_0 … B2_27 (28 frames) ---
 
     public Image getBomb(int frame) {
-        return load("bomb/B_" + frame + ".png");
+        return load("bomb/B2_" + frame + ".png");
     }
+
+    // --- HUD vie ---
+
+    public Image getHeartFull()  { return load("life/heart_full.png"); }
+    public Image getHeartEmpty() { return load("life/heart_empty.png"); }
+
+    // --- Écran victoire ---
+
+    public Image getWinImage() { return load("win.gif"); }
 
     // --- Explosions : explosion_{variant}_{frame}, 8 variants × 14 frames ---
 

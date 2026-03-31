@@ -12,6 +12,7 @@ import fr.sae2026.s4.ajqmgabb.common.model.maze.CellType;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import fr.sae2026.s4.ajqmgabb.common.network.*;
 
+import fr.sae2026.s4.ajqmgabb.client.audio.AudioManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;

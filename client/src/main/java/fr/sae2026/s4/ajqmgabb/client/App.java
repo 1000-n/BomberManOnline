@@ -26,6 +26,8 @@ import fr.sae2026.s4.ajqmgabb.common.network.GameInitMessage;
 
 
 import javafx.animation.AnimationTimer;
+import javafx.animation.PauseTransition;
+import javafx.util.Duration;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
@@ -149,6 +151,7 @@ public class App extends Application {
         if (instance != null && instance.activeTimer != null) {
             instance.activeTimer.stop();
         }
+        AudioManager.getInstance().stopWin();
         Platform.runLater(() -> {
             try {
                 // Nettoyer les handlers clavier du mode en ligne si présents
@@ -257,7 +260,7 @@ public class App extends Application {
             double decorH = mainStage.getHeight() - scene.getHeight();
             mainStage.setResizable(true);
             mainStage.setWidth(renderer.canvasWidth()  + decorW);
-            mainStage.setHeight(renderer.canvasHeight() + 44 + decorH); // 44 = barre audio
+            mainStage.setHeight(renderer.canvasHeight() + 44 + decorH);
             mainStage.setResizable(false);
         });
 
@@ -268,12 +271,10 @@ public class App extends Application {
             public void handle(long now) {
                 long nowMs = now / 1_000_000;
                 update(now, nowMs);
-                if (!gameOver) {
-                    renderer.render(
-                        canvas.getGraphicsContext2D(),
-                        maze, allPlayers, bombs, explosions, nowMs
-                    );
-                }
+                renderer.render(
+                    canvas.getGraphicsContext2D(),
+                    maze, allPlayers, bombs, explosions, nowMs
+                );
             }
         };
         activeTimer.start();
@@ -285,7 +286,7 @@ public class App extends Application {
 
     private void update(long now, long nowMs) {
         // Déplacement joueur humain
-        if (player.isAlive() && now - lastMoveNs > MOVE_COOLDOWN_NS) {
+        if (!gameOver && player.isAlive() && now - lastMoveNs > MOVE_COOLDOWN_NS) {
             Direction dir = null;
             if      (pressed.contains(KeyCode.UP))    dir = Direction.UP;
             else if (pressed.contains(KeyCode.DOWN))  dir = Direction.DOWN;
@@ -299,9 +300,12 @@ public class App extends Application {
         }
 
         // Pose de bombe joueur humain
-        if (player.isAlive() && pressed.contains(KeyCode.SPACE) && now - lastBombNs > BOMB_COOLDOWN_NS) {
+        if (!gameOver && player.isAlive() && pressed.contains(KeyCode.SPACE) && now - lastBombNs > BOMB_COOLDOWN_NS) {
             BombView b = player.placeBomb(nowMs);
-            if (b != null) bombs.add(b);
+            if (b != null) {
+                bombs.add(b);
+                AudioManager.getInstance().playExplosion();
+            }
             lastBombNs = now;
         }
 
@@ -317,9 +321,11 @@ public class App extends Application {
                     case MOVE_LEFT  -> ai.getPlayer().move(Direction.LEFT,  maze, bombsForAI);
                     case MOVE_RIGHT -> ai.getPlayer().move(Direction.RIGHT, maze, bombsForAI);
                     case PLACE_BOMB -> {
-                        // Les IA sont des PlayerView → placeBomb() retourne BombView
                         Bomb b = ai.getPlayer().placeBomb(nowMs);
-                        if (b instanceof BombView bv) bombs.add(bv);
+                        if (b instanceof BombView bv) {
+                            bombs.add(bv);
+                            AudioManager.getInstance().playExplosion();
+                        }
                     }
                     default -> {}
                 }
@@ -362,11 +368,20 @@ public class App extends Application {
         // - ou il reste ≤ 1 joueur vivant (victoire / match nul)
         if (!gameOver && (!player.isAlive() || allPlayers.stream().filter(Player::isAlive).count() <= 1)) {
             gameOver = true;
-            activeTimer.stop();
             Player winner = allPlayers.stream().filter(Player::isAlive).findFirst().orElse(null);
             boolean isWinner = winner != null && winner.getId() == player.getId();
-            String pseudo = (winner == null) ? "" : isWinner ? "" : "IA #" + winner.getId();
-            showGameOver(pseudo, isWinner, false);
+            if (isWinner) {
+                // Victoire : overlay + musique, transition après 3 s
+                renderer.setWon(true);
+                AudioManager.getInstance().playWin();
+                PauseTransition delay = new PauseTransition(Duration.seconds(15));
+                delay.setOnFinished(e -> showGameOver("", true, false));
+                delay.play();
+            } else {
+                activeTimer.stop();
+                String pseudo = winner == null ? "" : "IA #" + winner.getId();
+                showGameOver(pseudo, false, false);
+            }
         }
     }
 
@@ -449,6 +464,7 @@ public class App extends Application {
                         && pressed.contains(KeyCode.SPACE)
                         && now - lastBombNs > BOMB_COOLDOWN_NS) {
                     NetworkManager.getInstance().send(new BombPlaceMessage());
+                    AudioManager.getInstance().playExplosion();
                     lastBombNs = now;
                 }
 
