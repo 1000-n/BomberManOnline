@@ -48,11 +48,15 @@ public class SpriteLoader {
     public Image getCharacterWalking(int charId, Direction dir, int frame) {
         String code = switch (dir) {
             case UP    -> "N";
-            case DOWN  -> "D";
+            case DOWN  -> "S";
             case LEFT  -> "W";
             case RIGHT -> "E";
         };
         return load("characters/" + charId + "/" + code + "_" + frame + ".png");
+    }
+
+    public Image getCharacterDeath(int charId, int frame) {
+        return load("characters/" + charId + "/D_" + frame + ".png");
     }
 
     public Image getCharacterIdle(int charId) {
@@ -74,12 +78,12 @@ public class SpriteLoader {
     // --- Sol : ground_01 … ground_06 ---
 
     public Image getGround(int variant) {
-        return load("ground/ground_01.png");
+        return load("ground/ground_06.png");
     }
 
     // --- Murs : block_01 … block_08 ---
 
     public Image getWall(int variant) {
-        return load("walls/block_01.png");
+        return load("walls/block_04.png");
     }
 }
