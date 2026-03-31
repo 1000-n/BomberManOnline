@@ -8,6 +8,8 @@ import fr.sae2026.s4.ajqmgabb.client.network.NetworkManager;
 import fr.sae2026.s4.ajqmgabb.client.network.NetworkObserver;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Explosion;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.CellType;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import fr.sae2026.s4.ajqmgabb.common.network.*;
 
 import java.util.ArrayList;
@@ -36,6 +38,7 @@ public class GameController implements NetworkObserver {
     private final List<PlayerView>    players;
     private final List<BombView>      bombs;
     private final List<ExplosionView> explosions;
+    private final Maze                maze;
 
     /** Lookup rapide par ID joueur. */
     private final Map<Integer, PlayerView> playerById;
@@ -46,11 +49,13 @@ public class GameController implements NetworkObserver {
     public GameController(int localPlayerId,
                           List<PlayerView>    players,
                           List<BombView>      bombs,
-                          List<ExplosionView> explosions) {
+                          List<ExplosionView> explosions,
+                          Maze                maze) {
         this.localPlayerId = localPlayerId;
         this.players       = players;
         this.bombs         = bombs;
         this.explosions    = explosions;
+        this.maze          = maze;
         this.playerById    = players.stream()
                 .collect(Collectors.toMap(Player::getId, Function.identity()));
     }
@@ -75,7 +80,7 @@ public class GameController implements NetworkObserver {
     // -----------------------------------------------------------------------
 
     private void handleGameState(GameStateMessage gs) {
-        long nowMs = System.currentTimeMillis();
+        long nowMs = System.nanoTime() / 1_000_000;
 
         // Synchroniser la position et les PV de chaque joueur
         for (GameStateMessage.PlayerState ps : gs.getPlayers()) {
@@ -102,9 +107,14 @@ public class GameController implements NetworkObserver {
         int[] flat = bem.getAffectedCells();
         List<int[]> cells = new ArrayList<>(flat.length / 2);
         for (int i = 0; i + 1 < flat.length; i += 2) {
-            cells.add(new int[]{flat[i], flat[i + 1]});
+            int cx = flat[i], cy = flat[i + 1];
+            cells.add(new int[]{cx, cy});
+            // Mettre à jour le maze client : les murs cassables deviennent du sol
+            if (maze.inBounds(cx, cy) && maze.getCell(cx, cy).getType() == CellType.DESTRUCTIBLE_WALL) {
+                maze.getCell(cx, cy).setType(CellType.FLOOR);
+            }
         }
-        long nowMs = System.currentTimeMillis();
+        long nowMs = System.nanoTime() / 1_000_000;
         Explosion base = new Explosion(cells, nowMs, Explosion.DEFAULT_DURATION_MS);
         explosions.add(new ExplosionView(base, bem.getBombId() % 8));
     }

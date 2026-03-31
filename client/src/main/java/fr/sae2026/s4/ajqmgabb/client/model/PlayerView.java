@@ -89,6 +89,12 @@ public class PlayerView extends Player {
     // Accesseurs visuels
     // -----------------------------------------------------------------------
 
+    /** Mise à jour serveur autoritaire (mode en ligne) : position + PV. */
+    public void syncFromServer(int x, int y, int hp) {
+        setPosition(x, y);
+        setHp(hp);
+    }
+
     public int       getCharId()     { return charId; }
     public Direction getLastDir()    { return lastDir; }
     public int       getSpriteFrame() { return spriteFrame; }
