@@ -13,6 +13,9 @@ import java.util.stream.Collectors;
  */
 public class GameState {
 
+    /** Représentation typée d'une bombe active (remplace int[]). */
+    public record BombInfo(int x, int y, int range) {}
+
     private final Maze         maze;
     private final List<Player> players;
     private final List<Bomb>   bombs;
@@ -30,14 +33,12 @@ public class GameState {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * Retourne les bombes actives sous forme de tableaux int[3] = {x, y, range}.
-     */
-    public List<int[]> getActiveBombs() {
+    /** Retourne les bombes actives sous forme de {@link BombInfo}. */
+    public List<BombInfo> getActiveBombs() {
         return bombs.stream()
                 .filter(b -> !b.hasExploded())
-                .map(b -> new int[]{b.getX(), b.getY(), b.getRange()})
-                .collect(Collectors.toList());
+                .map(b -> new BombInfo(b.getX(), b.getY(), b.getRange()))
+                .toList();
     }
 
     /** Vérifie si la case (x, y) est franchissable (pas de mur ni de bombe). */
@@ -46,6 +47,19 @@ public class GameState {
         if (!maze.getCell(x, y).isPassable()) return false;
         for (Bomb b : bombs) {
             if (!b.hasExploded() && b.getX() == x && b.getY() == y) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Idem, avec vérification de collision joueur-joueur.
+     * {@code self} est exclu du test pour ne pas se bloquer soi-même.
+     * À utiliser dans le BFS pour les cases intermédiaires (pas la case cible).
+     */
+    public boolean isPassable(int x, int y, Player self) {
+        if (!isPassable(x, y)) return false;
+        for (Player p : players) {
+            if (p != self && p.isAlive() && p.getX() == x && p.getY() == y) return false;
         }
         return true;
     }
