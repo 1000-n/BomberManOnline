@@ -23,6 +23,7 @@ public class Lobby {
     private final Set<ClientHandler>   ackedPlayers = Collections.synchronizedSet(new HashSet<>());
     private volatile LobbyState state = LobbyState.WAITING;
     private volatile GameSession gameSession;
+    private int aiCount = 0;
 
     public Lobby(String id, String name) {
         this.id   = id;
@@ -37,6 +38,8 @@ public class Lobby {
     public void       setState(LobbyState s) { this.state = s; }
     public GameSession getGameSession()               { return gameSession; }
     public void        setGameSession(GameSession gs) { this.gameSession = gs; }
+    public int         getAiCount()                   { return aiCount; }
+    public void        setAiCount(int count)          { this.aiCount = count; }
     public List<ClientHandler> getPlayers() { return players; }
 
     /** @return true si le joueur a bien été ajouté */
@@ -52,10 +55,11 @@ public class Lobby {
         ackedPlayers.remove(player);
     }
 
-    /** @return true si tous les joueurs sont prêts (et >= 2) */
+    /** @return true si tous les joueurs sont prêts (>= 1 si mode IA, >= 2 sinon) */
     public synchronized boolean setReady(ClientHandler player) {
         readyPlayers.add(player);
-        return players.size() >= 2 && readyPlayers.containsAll(players);
+        int minHumans = aiCount > 0 ? 1 : 2;
+        return players.size() >= minHumans && readyPlayers.containsAll(players);
     }
 
     /** @return true si tous les ACK sont reçus */

@@ -15,6 +15,12 @@ public class LobbyManager {
         return lobby;
     }
 
+    public Lobby createLobby(String name, int aiCount) {
+        Lobby lobby = createLobby(name);
+        lobby.setAiCount(aiCount);
+        return lobby;
+    }
+
     public Lobby getLobby(String id) {
         return id != null ? lobbies.get(id) : null;
     }

@@ -1,5 +1,9 @@
 package fr.sae2026.s4.ajqmgabb.server.network.command;
 
+import fr.sae2026.s4.ajqmgabb.common.model.ai.AIPlayer;
+import fr.sae2026.s4.ajqmgabb.common.model.ai.AggressiveStrategy;
+import fr.sae2026.s4.ajqmgabb.common.model.ai.MixedStrategy;
+import fr.sae2026.s4.ajqmgabb.common.model.ai.SurvivalStrategy;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 import fr.sae2026.s4.ajqmgabb.common.model.factory.DFSMazeFactory;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Cell;
@@ -13,6 +17,7 @@ import fr.sae2026.s4.ajqmgabb.server.lobby.LobbyState;
 import fr.sae2026.s4.ajqmgabb.server.network.ClientHandler;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,9 +47,14 @@ public class PlayerReadyCommand implements MessageCommand {
         }
     }
 
+    // IDs réservés aux IA — hors de la plage des IDs clients
+    private static final int AI_ID_BASE = 1000;
+    private static final String[] AI_NAMES      = {"IA-Agressive", "IA-Survie", "IA-Mixte"};
+
     private void sendGameInit(Lobby lobby) {
         List<ClientHandler> handlers = lobby.getPlayers();
-        Maze maze = new DFSMazeFactory().create(MAZE_SIZE, MAZE_SIZE, handlers.size());
+        int totalPlayers = handlers.size() + lobby.getAiCount();
+        Maze maze = new DFSMazeFactory().create(MAZE_SIZE, MAZE_SIZE, totalPlayers);
 
         // Sérialisation de la carte (row-major, 1 octet = ordinal CellType)
         byte[] cells = new byte[maze.getWidth() * maze.getHeight()];
@@ -69,13 +79,34 @@ public class PlayerReadyCommand implements MessageCommand {
                     ch.getClientId(), ch.getPseudo(), spawnX, spawnY, Player.DEFAULT_MAX_HP);
         }
 
+        // Ajouter les joueurs IA
+        List<AIPlayer> aiPlayers = new ArrayList<>();
+        GameInitMessage.PlayerInfo[] aiInfos = new GameInitMessage.PlayerInfo[lobby.getAiCount()];
+        var strategies = List.of(new AggressiveStrategy(), new SurvivalStrategy(), new MixedStrategy());
+
+        for (int i = 0; i < lobby.getAiCount(); i++) {
+            int spawnIdx = handlers.size() + i;
+            int spawnX   = spawnIdx < spawns.size() ? spawns.get(spawnIdx).getX() : 1;
+            int spawnY   = spawnIdx < spawns.size() ? spawns.get(spawnIdx).getY() : 1;
+            int aiId     = AI_ID_BASE + i;
+            String name  = AI_NAMES[i % AI_NAMES.length];
+            Player aiPlayer = new Player(aiId, spawnX, spawnY);
+            players.add(aiPlayer);
+            aiPlayers.add(new AIPlayer(strategies.get(i % strategies.size()), aiPlayer));
+            aiInfos[i] = new GameInitMessage.PlayerInfo(aiId, name, spawnX, spawnY, Player.DEFAULT_MAX_HP);
+        }
+
+        // Fusionner infos humains + IA pour les envoyer aux clients
+        GameInitMessage.PlayerInfo[] allInfos = Arrays.copyOf(infos, infos.length + aiInfos.length);
+        System.arraycopy(aiInfos, 0, allInfos, infos.length, aiInfos.length);
+
         // Créer la session maintenant, la démarrer seulement après tous les ACK
-        lobby.setGameSession(new GameSession(lobby, maze, players, clientById));
+        lobby.setGameSession(new GameSession(lobby, maze, players, clientById, aiPlayers));
 
         // Chaque client reçoit son propre localPlayerId
         for (ClientHandler handler : handlers) {
             handler.send(new GameInitMessage(
-                    handler.getClientId(), infos, maze.getWidth(), maze.getHeight(), cells));
+                    handler.getClientId(), allInfos, maze.getWidth(), maze.getHeight(), cells));
         }
 
         startAckTimeout(lobby);
