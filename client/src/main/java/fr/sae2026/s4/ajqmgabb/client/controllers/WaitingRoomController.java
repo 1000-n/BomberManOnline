@@ -55,15 +55,10 @@ public class WaitingRoomController implements NetworkObserver {
                 ChatMessage msgChat = (ChatMessage) message;
                 chatArea.appendText("[" + msgChat.getSenderPseudo() + "] : " + msgChat.getContent() + "\n");
             }
-            else if (message instanceof GameInitMessage) {
+            else if (message instanceof GameInitMessage initMsg) {
                 System.out.println("Tous les joueurs sont prêts, la partie se lance !");
                 NetworkManager.getInstance().removeObserver(this);
-                try {
-                    App.setRoot("Game");
-                } catch (IOException e) {
-                    System.err.println("Erreur lors du chargement de l'arène de jeu : " + e.getMessage());
-                    e.printStackTrace();
-                }
+                App.launchOnlineGame(initMsg);
             }
         });
     }
