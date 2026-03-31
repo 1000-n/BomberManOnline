@@ -58,6 +58,16 @@ public class Player {
         return true;
     }
 
+    /** Idem, avec vérification de collision joueur-joueur. */
+    public boolean move(Direction dir, Maze maze, List<Bomb> activeBombs, List<Player> allPlayers) {
+        int nx = x + dir.dx;
+        int ny = y + dir.dy;
+        for (Player p : allPlayers) {
+            if (p != this && p.isAlive() && p.getX() == nx && p.getY() == ny) return false;
+        }
+        return move(dir, maze, activeBombs);
+    }
+
     public Bomb placeBomb(long nowMs) {
         if (availableBombs <= 0) return null;
         availableBombs--;
