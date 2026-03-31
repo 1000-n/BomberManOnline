@@ -146,6 +146,7 @@ public class App extends Application {
      * Arrête le timer courant et navigue vers GameOver.fxml.
      */
     public static void showGameOver(String winnerPseudo, boolean isWinner, boolean isMultiplayer) {
+        AudioManager audioManager = AudioManager.getInstance();
         if (instance != null && instance.activeTimer != null) {
             instance.activeTimer.stop();
         }
@@ -169,6 +170,7 @@ public class App extends Application {
                 e.printStackTrace();
             }
         });
+        audioManager.pause();
     }
 
     private void initGameLoop(int width, int height, int humanCount, int aiCount, String iaType) {
@@ -262,6 +264,8 @@ public class App extends Application {
         });
 
         audio.play();
+
+
 
         activeTimer = new AnimationTimer() {
             @Override
@@ -421,6 +425,8 @@ public class App extends Application {
         onlineReleaseHandler = e -> pressed.remove(e.getCode());
         scene.addEventFilter(KeyEvent.KEY_PRESSED,  onlinePressHandler);
         scene.addEventFilter(KeyEvent.KEY_RELEASED, onlineReleaseHandler);
+
+        AudioManager.getInstance().play();
 
         // GameController — reçoit les updates serveur et met à jour les listes
         GameController gc = new GameController(localId, playerViews, onlineBombs, onlineExplosions, maze);
