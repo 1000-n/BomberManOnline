@@ -100,12 +100,12 @@ public class GameRenderer {
                     }
                     case WALL -> {
                         drawSprite(gc, sprites.getGround(groundVariant[x][y]), px, py);
-                        drawSprite(gc, sprites.getWall(wallVariant[x][y]), px, py);
+                        boolean isBorder = x == 0 || x == mazeW - 1 || y == 0 || y == mazeH - 1;
+                        drawSprite(gc, sprites.getWall(isBorder ? 4 : 8), px, py);
                     }
                     case DESTRUCTIBLE_WALL -> {
                         drawSprite(gc, sprites.getGround(groundVariant[x][y]), px, py);
-                        // Mur cassable : block_05 réservé à ça (légèrement différent)
-                        drawSprite(gc, sprites.getWall(5), px, py);
+                        drawSprite(gc, sprites.getWall(3), px, py);
                     }
                 }
             }
@@ -156,20 +156,23 @@ public class GameRenderer {
                 double vx = pv.getVisualX();
                 double vy = pv.getVisualY();
                 if (!p.isAlive()) {
-                    drawSprite(gc, sprites.getCharacterDeath(pv.getCharId(), pv.getDeathFrame(nowMs)), vx, vy);
+                    Image death = sprites.getCharacterDeath(pv.getCharId(), pv.getDeathFrame(nowMs));
+                    if (death != null) drawSprite(gc, death, vx, vy);
+                    else              drawDeathCross(gc, vx, vy);
                     continue;
                 }
                 Image img = pv.isWalking()
                     ? sprites.getCharacterWalking(pv.getCharId(), pv.getLastDir(), pv.getSpriteFrame())
                     : sprites.getCharacterWalking(pv.getCharId(), pv.getLastDir(), 0);
-                drawSprite(gc, img, vx, vy);
+                if (img != null) drawSprite(gc, img, vx, vy);
             } else {
                 // Fallback si Player brut (mode test sans View)
                 if (!p.isAlive()) {
                     drawDeathCross(gc, p.getX() * TILE, p.getY() * TILE);
                     continue;
                 }
-                drawSprite(gc, sprites.getCharacterIdle(0), p.getX() * TILE, p.getY() * TILE);
+                Image img = sprites.getCharacterIdle(0);
+                if (img != null) drawSprite(gc, img, p.getX() * TILE, p.getY() * TILE);
             }
         }
     }

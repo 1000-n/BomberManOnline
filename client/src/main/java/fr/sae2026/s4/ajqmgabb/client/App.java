@@ -148,6 +148,7 @@ public class App extends Application {
      * Arrête le timer courant et navigue vers GameOver.fxml.
      */
     public static void showGameOver(String winnerPseudo, boolean isWinner, boolean isMultiplayer) {
+        AudioManager audioManager = AudioManager.getInstance();
         if (instance != null && instance.activeTimer != null) {
             instance.activeTimer.stop();
         }
@@ -172,6 +173,7 @@ public class App extends Application {
                 e.printStackTrace();
             }
         });
+        audioManager.pause();
     }
 
     private void initGameLoop(int width, int height, int humanCount, int aiCount, String iaType) {
@@ -266,11 +268,15 @@ public class App extends Application {
 
         audio.play();
 
+
+
         activeTimer = new AnimationTimer() {
             @Override
             public void handle(long now) {
                 long nowMs = now / 1_000_000;
                 update(now, nowMs);
+                // Toujours rendre, même sur la frame du game over,
+                // pour que les cadavres s'affichent avant l'écran de fin.
                 renderer.render(
                     canvas.getGraphicsContext2D(),
                     maze, allPlayers, bombs, explosions, nowMs
@@ -294,7 +300,7 @@ public class App extends Application {
             else if (pressed.contains(KeyCode.RIGHT)) dir = Direction.RIGHT;
 
             if (dir != null) {
-                player.move(dir, maze, new ArrayList<>(bombs));
+                player.move(dir, maze, new ArrayList<>(bombs), allPlayers);
                 lastMoveNs = now;
             }
         }
@@ -316,10 +322,10 @@ public class App extends Application {
             for (AIPlayer ai : aiPlayers) {
                 if (!ai.getPlayer().isAlive()) continue;
                 switch (ai.act(state)) {
-                    case MOVE_UP    -> ai.getPlayer().move(Direction.UP,    maze, bombsForAI);
-                    case MOVE_DOWN  -> ai.getPlayer().move(Direction.DOWN,  maze, bombsForAI);
-                    case MOVE_LEFT  -> ai.getPlayer().move(Direction.LEFT,  maze, bombsForAI);
-                    case MOVE_RIGHT -> ai.getPlayer().move(Direction.RIGHT, maze, bombsForAI);
+                    case MOVE_UP    -> ai.getPlayer().move(Direction.UP,    maze, bombsForAI, allPlayers);
+                    case MOVE_DOWN  -> ai.getPlayer().move(Direction.DOWN,  maze, bombsForAI, allPlayers);
+                    case MOVE_LEFT  -> ai.getPlayer().move(Direction.LEFT,  maze, bombsForAI, allPlayers);
+                    case MOVE_RIGHT -> ai.getPlayer().move(Direction.RIGHT, maze, bombsForAI, allPlayers);
                     case PLACE_BOMB -> {
                         Bomb b = ai.getPlayer().placeBomb(nowMs);
                         if (b instanceof BombView bv) {
@@ -436,6 +442,8 @@ public class App extends Application {
         onlineReleaseHandler = e -> pressed.remove(e.getCode());
         scene.addEventFilter(KeyEvent.KEY_PRESSED,  onlinePressHandler);
         scene.addEventFilter(KeyEvent.KEY_RELEASED, onlineReleaseHandler);
+
+        AudioManager.getInstance().play();
 
         // GameController — reçoit les updates serveur et met à jour les listes
         GameController gc = new GameController(localId, playerViews, onlineBombs, onlineExplosions, maze);
