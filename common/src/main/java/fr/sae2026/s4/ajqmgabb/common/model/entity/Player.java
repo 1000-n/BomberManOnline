@@ -71,6 +71,16 @@ public class Player {
     public void takeDamage(int amount) { hp = Math.max(0, hp - amount); }
     public boolean isAlive() { return hp > 0; }
 
+    /**
+     * Synchronise la position et les PV depuis les données serveur.
+     * Utilisé côté client en mode réseau pour appliquer le snapshot du serveur.
+     */
+    public void syncFromServer(int newX, int newY, int newHp) {
+        this.x  = newX;
+        this.y  = newY;
+        this.hp = Math.max(0, newHp);
+    }
+
     /** Mise à jour directe de position (mode en ligne — serveur autoritaire). */
     public void setPosition(int x, int y) { this.x = x; this.y = y; }
     /** Mise à jour directe des PV (mode en ligne — serveur autoritaire). */

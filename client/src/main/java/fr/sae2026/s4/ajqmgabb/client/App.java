@@ -1,9 +1,12 @@
 package fr.sae2026.s4.ajqmgabb.client;
 
 import fr.sae2026.s4.ajqmgabb.client.audio.AudioManager;
+import fr.sae2026.s4.ajqmgabb.client.controllers.GameController;
+import fr.sae2026.s4.ajqmgabb.client.controllers.GameOverController;
 import fr.sae2026.s4.ajqmgabb.client.model.BombView;
 import fr.sae2026.s4.ajqmgabb.client.model.ExplosionView;
 import fr.sae2026.s4.ajqmgabb.client.model.PlayerView;
+import fr.sae2026.s4.ajqmgabb.client.network.NetworkManager;
 import fr.sae2026.s4.ajqmgabb.client.render.GameRenderer;
 import fr.sae2026.s4.ajqmgabb.common.model.ai.AIPlayer;
 import fr.sae2026.s4.ajqmgabb.common.model.ai.AIStrategy;
@@ -20,9 +23,14 @@ import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 import fr.sae2026.s4.ajqmgabb.common.model.factory.DFSMazeFactory;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.CellType;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
+import fr.sae2026.s4.ajqmgabb.common.network.BombPlaceMessage;
+
+import fr.sae2026.s4.ajqmgabb.common.network.PlayerMoveMessage;
+
 import fr.sae2026.s4.ajqmgabb.common.network.BombExplodeMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.GameInitMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.GameStateMessage;
+
 
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
@@ -42,6 +50,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
+
+import javafx.event.EventHandler;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -68,9 +78,22 @@ public class App extends Application {
     private static Stage mainStage;
     private static App   instance;
 
+    // Dernière config locale — pour la fonctionnalité "Relancer"
+    private static int    lastWidth      = 15;
+    private static int    lastHeight     = 15;
+    private static int    lastHumanCount = 1;
+    private static int    lastAiCount    = 3;
+    private static String lastIaType     = "Stratège (Équilibrée)";
+
     private Maze             maze;
     private PlayerView       player;
     private GameRenderer     renderer;
+    private AnimationTimer   activeTimer;
+    private boolean          gameOver = false;
+
+    // Handlers d'entrée en ligne — stockés pour pouvoir les retirer au game over
+    private EventHandler<KeyEvent> onlinePressHandler;
+    private EventHandler<KeyEvent> onlineReleaseHandler;
 
     private final List<Player>        allPlayers = new ArrayList<>();
     private final List<AIPlayer>      aiPlayers  = new ArrayList<>();
@@ -105,14 +128,22 @@ public class App extends Application {
         mainStage.setHeight(400);
     }
 
+    public static Scene getScene() { return scene; }
+
     private static Parent loadFXML(String fxml) throws IOException {
         FXMLLoader fxmlLoader = new FXMLLoader(App.class.getResource("/" + fxml + ".fxml"));
         return fxmlLoader.load();
     }
 
+
+    // -----------------------------------------------------------------------
+    // Points d'entrée statiques pour les contrôleurs
+    // -----------------------------------------------------------------------
+
     public static void launchOnlineGame(GameInitMessage initMsg) {
         if (instance != null) instance.initOnlineGameLoop(initMsg);
     }
+
 
     public static void launchLocalGame(int width, int height, int humanCount, int aiCount, String iaType) {
         if (instance != null) {
@@ -120,7 +151,56 @@ public class App extends Application {
         }
     }
 
+    public static void relancerPartieLocale() {
+        if (instance != null) {
+            instance.initGameLoop(lastWidth, lastHeight, lastHumanCount, lastAiCount, lastIaType);
+        }
+    }
+
+    public static void launchOnlineGame(GameInitMessage msg) {
+        if (instance != null) instance.initOnlineGameLoop(msg);
+    }
+
+    /**
+     * Affiche l'écran de fin de partie. Peut être appelé depuis n'importe quel thread.
+     * Arrête le timer courant et navigue vers GameOver.fxml.
+     */
+    public static void showGameOver(String winnerPseudo, boolean isWinner, boolean isMultiplayer) {
+        if (instance != null && instance.activeTimer != null) {
+            instance.activeTimer.stop();
+        }
+        Platform.runLater(() -> {
+            try {
+                // Nettoyer les handlers clavier du mode en ligne si présents
+                if (instance != null) {
+                    if (instance.onlinePressHandler   != null) scene.removeEventFilter(KeyEvent.KEY_PRESSED,  instance.onlinePressHandler);
+                    if (instance.onlineReleaseHandler != null) scene.removeEventFilter(KeyEvent.KEY_RELEASED, instance.onlineReleaseHandler);
+                    instance.onlinePressHandler   = null;
+                    instance.onlineReleaseHandler = null;
+                }
+                FXMLLoader loader = new FXMLLoader(App.class.getResource("/GameOver.fxml"));
+                Parent root = loader.load();
+                GameOverController ctrl = loader.getController();
+                ctrl.init(winnerPseudo, isWinner, isMultiplayer);
+                scene.setRoot(root);
+                mainStage.setWidth(600);
+                mainStage.setHeight(400);
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+        });
+    }
+
     private void initGameLoop(int width, int height, int humanCount, int aiCount, String iaType) {
+        // Sauvegarder la config pour "Relancer"
+        lastWidth = width; lastHeight = height;
+        lastHumanCount = humanCount; lastAiCount = aiCount;
+        lastIaType = iaType;
+
+        // Arrêter le timer précédent s'il tourne encore
+        if (activeTimer != null) { activeTimer.stop(); activeTimer = null; }
+        gameOver = false;
+
         maze = new DFSMazeFactory().create(width, height, humanCount + aiCount);
         allPlayers.clear();
         aiPlayers.clear();
@@ -203,21 +283,20 @@ public class App extends Application {
 
         audio.play();
 
-        new AnimationTimer() {
+        activeTimer = new AnimationTimer() {
             @Override
             public void handle(long now) {
                 long nowMs = now / 1_000_000;
                 update(now, nowMs);
-                renderer.render(
-                    canvas.getGraphicsContext2D(),
-                    maze,
-                    allPlayers,
-                    bombs,
-                    explosions,
-                    nowMs
-                );
+                if (!gameOver) {
+                    renderer.render(
+                        canvas.getGraphicsContext2D(),
+                        maze, allPlayers, bombs, explosions, nowMs
+                    );
+                }
             }
-        }.start();
+        };
+        activeTimer.start();
     }
 
     // -----------------------------------------------------------------------
@@ -448,5 +527,106 @@ public class App extends Application {
         explosions.addAll(nouvelles);
         bombs.removeIf(BombView::hasExploded);
         explosions.removeIf(exp -> !exp.isActive(nowMs));
+
+        // Détection fin de partie locale :
+        // - le joueur humain vient de mourir (affichage immédiat, même si des IA jouent encore)
+        // - ou il reste ≤ 1 joueur vivant (victoire / match nul)
+        if (!gameOver && (!player.isAlive() || allPlayers.stream().filter(Player::isAlive).count() <= 1)) {
+            gameOver = true;
+            activeTimer.stop();
+            Player winner = allPlayers.stream().filter(Player::isAlive).findFirst().orElse(null);
+            boolean isWinner = winner != null && winner.getId() == player.getId();
+            String pseudo = (winner == null) ? "" : isWinner ? "" : "IA #" + winner.getId();
+            showGameOver(pseudo, isWinner, false);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Mode réseau — initialisation de la boucle de jeu en ligne
+    // -----------------------------------------------------------------------
+
+    private void initOnlineGameLoop(GameInitMessage msg) {
+        if (activeTimer != null) { activeTimer.stop(); activeTimer = null; }
+        gameOver = false;
+        pressed.clear();
+        lastMoveNs = 0; lastBombNs = 0;
+
+        // Reconstruction du labyrinthe depuis les données du serveur
+        int w = msg.getMazeWidth(), h = msg.getMazeHeight();
+        maze = new Maze(w, h);
+        byte[] cells = msg.getCells();
+        for (int x = 0; x < w; x++)
+            for (int y = 0; y < h; y++)
+                maze.getCell(x, y).setType(CellType.values()[cells[y * w + x] & 0xFF]);
+
+        // Création des PlayerView depuis les infos d'init
+        allPlayers.clear();
+        List<PlayerView> playerViews = new ArrayList<>();
+        int localId = msg.getLocalPlayerId();
+        for (int i = 0; i < msg.getPlayers().length; i++) {
+            GameInitMessage.PlayerInfo info = msg.getPlayers()[i];
+            PlayerView pv = new PlayerView(info.id(), info.x(), info.y(), i);
+            playerViews.add(pv);
+            allPlayers.add(pv);
+            if (info.id() == localId) player = pv;
+        }
+
+        List<BombView>      onlineBombs      = new ArrayList<>();
+        List<ExplosionView> onlineExplosions = new ArrayList<>();
+
+        renderer = new GameRenderer(maze);
+        Canvas canvas = new Canvas(renderer.canvasWidth(), renderer.canvasHeight());
+        scene.setRoot(new VBox(canvas));
+        mainStage.setTitle("Bomberman — En ligne");
+        Platform.runLater(() -> {
+            double dW = mainStage.getWidth()  - scene.getWidth();
+            double dH = mainStage.getHeight() - scene.getHeight();
+            mainStage.setResizable(true);
+            mainStage.setWidth(renderer.canvasWidth()  + dW);
+            mainStage.setHeight(renderer.canvasHeight() + dH);
+            mainStage.setResizable(false);
+        });
+
+        // Entrées clavier → messages serveur
+        onlinePressHandler   = e -> pressed.add(e.getCode());
+        onlineReleaseHandler = e -> pressed.remove(e.getCode());
+        scene.addEventFilter(KeyEvent.KEY_PRESSED,  onlinePressHandler);
+        scene.addEventFilter(KeyEvent.KEY_RELEASED, onlineReleaseHandler);
+
+        // GameController — reçoit les updates serveur et met à jour les listes
+        GameController gc = new GameController(localId, playerViews, onlineBombs, onlineExplosions);
+        NetworkManager.getInstance().addObserver(gc);
+
+        activeTimer = new AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                long nowMs = now / 1_000_000;
+
+                // Mouvement joueur local
+                if (player != null && player.isAlive() && now - lastMoveNs > MOVE_COOLDOWN_NS) {
+                    Direction dir = null;
+                    if      (pressed.contains(KeyCode.UP))    dir = Direction.UP;
+                    else if (pressed.contains(KeyCode.DOWN))  dir = Direction.DOWN;
+                    else if (pressed.contains(KeyCode.LEFT))  dir = Direction.LEFT;
+                    else if (pressed.contains(KeyCode.RIGHT)) dir = Direction.RIGHT;
+                    if (dir != null) {
+                        NetworkManager.getInstance().send(new PlayerMoveMessage(dir));
+                        lastMoveNs = now;
+                    }
+                }
+
+                // Pose de bombe
+                if (player != null && player.isAlive()
+                        && pressed.contains(KeyCode.SPACE)
+                        && now - lastBombNs > BOMB_COOLDOWN_NS) {
+                    NetworkManager.getInstance().send(new BombPlaceMessage());
+                    lastBombNs = now;
+                }
+
+                renderer.render(canvas.getGraphicsContext2D(),
+                        maze, allPlayers, onlineBombs, onlineExplosions, nowMs);
+            }
+        };
+        activeTimer.start();
     }
 }
