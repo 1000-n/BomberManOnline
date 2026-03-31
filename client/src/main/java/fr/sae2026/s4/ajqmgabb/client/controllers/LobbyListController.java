@@ -112,7 +112,7 @@ public class LobbyListController implements NetworkObserver {
                 lobbyIdMap.clear();
 
                 for (LobbyEntry salon : msgSalons.getLobbies()) {
-                    String affichage = String.format("%s \t [EN ATTENTE] \t\t\t\t\t %d / %d",
+                    String affichage = String.format("%s \t\t\t %d / %d",
                             salon.name(), salon.playerCount(), salon.maxPlayers());
                     lobbyListView.getItems().add(affichage);
                     lobbyIdMap.put(affichage, salon.id());
@@ -123,6 +123,7 @@ public class LobbyListController implements NetworkObserver {
             Platform.runLater(() -> {
                 try {
                     NetworkManager.getInstance().removeObserver(this);
+                    WaitingRoomController.setInitialData((LobbyUpdateMessage) message);
                     App.setRoot("WaitingRoom");
                 } catch (IOException e) {
                     System.err.println("Erreur lors de la redirection vers la Waiting Room.");
@@ -130,11 +131,6 @@ public class LobbyListController implements NetworkObserver {
                 }
             });
         }
-    }
-
-    @FXML
-    private void refreshLobbies() {
-        System.out.println("Rafraîchissement...");
     }
 
     @FXML

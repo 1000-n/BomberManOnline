@@ -33,9 +33,6 @@ public class OfflineConfigController {
         customHeightSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(5, 51, 15, 2));
         checkCustomSizeVisibility();
 
-        SpinnerValueFactory<Integer> playerFactory = new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 4, 1);
-        playerCountSpinner.setValueFactory(playerFactory);
-
         // Nombre d'ennemis
         SpinnerValueFactory<Integer> enemyFactory = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 7, 3);
         enemyCountSpinner.setValueFactory(enemyFactory);
@@ -65,7 +62,7 @@ public class OfflineConfigController {
             finalWidth = Integer.parseInt(parts[0]);
             finalHeight = Integer.parseInt(parts[1]);
         }
-        int players = playerCountSpinner.getValue();
+        int players = 1;
         int enemies = enemyCountSpinner.getValue();
         String iaType = iaTypeCombo.getValue();
         System.out.println("Lancement local -> Carte : " + finalWidth + "x" + finalHeight

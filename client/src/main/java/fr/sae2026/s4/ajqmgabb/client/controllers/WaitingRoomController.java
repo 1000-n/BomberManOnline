@@ -32,14 +32,36 @@ public class WaitingRoomController implements NetworkObserver {
     @FXML private Button   readyButton;
 
     private boolean isReady = false;
+    private static LobbyUpdateMessage initialData;
+    public static void setInitialData(LobbyUpdateMessage msg) {
+        initialData = msg;
+    }
 
     @FXML
     public void initialize() {
         arenaTitle.setText("Salon d'attente");
         playerListView.getItems().clear();
         chatArea.clear();
+        if (countdownLabel != null) {
+            countdownLabel.setText("");
+        }
         NetworkManager.getInstance().addObserver(this);
+        if (initialData != null) {
+            updateLobbyUI(initialData);
+            initialData = null;
+        }
     }
+    private void updateLobbyUI(LobbyUpdateMessage msgInfo) {
+        arenaTitle.setText("Arène ID : " + msgInfo.getLobbyId());
+        playerListView.getItems().clear();
+        String[] pseudos = msgInfo.getPlayerPseudos();
+        boolean[] readyFlags = msgInfo.getReadyFlags();
+        for (int i = 0; i < pseudos.length; i++) {
+            String status = readyFlags[i] ? " ✔ Prêt" : " ⏳ Pas Prêt";
+            playerListView.getItems().add(pseudos[i] + status);
+        }
+    }
+
 
     @Override
     public void onMessage(Message message) {
@@ -48,23 +70,12 @@ public class WaitingRoomController implements NetworkObserver {
                 // Un LobbyUpdate peut arriver pendant un countdown annulé → on reset le label
                 countdownLabel.setText("");
                 readyButton.setDisable(false);
-
-                arenaTitle.setText("Arène ID : " + msg.getLobbyId());
-                playerListView.getItems().clear();
-                String[]  pseudos    = msg.getPlayerPseudos();
-                boolean[] readyFlags = msg.getReadyFlags();
-                for (int i = 0; i < pseudos.length; i++) {
-                    String status = readyFlags[i] ? " ✔ Prêt" : " ⏳ Pas prêt";
-                    playerListView.getItems().add(pseudos[i] + status);
-                }
-
+                updateLobbyUI(msg);
             } else if (message instanceof CountdownMessage msg) {
                 countdownLabel.setText("Démarrage dans " + msg.getSecondsLeft() + " s...");
                 // Le bouton reste actif : le joueur peut encore se déprêter pour annuler
-
             } else if (message instanceof ChatMessage msg) {
                 chatArea.appendText("[" + msg.getSenderPseudo() + "] : " + msg.getContent() + "\n");
-
             } else if (message instanceof GameInitMessage msg) {
                 System.out.println("Tous les joueurs sont prêts, la partie se lance !");
                 NetworkManager.getInstance().removeObserver(this);
@@ -96,8 +107,8 @@ public class WaitingRoomController implements NetworkObserver {
 
     @FXML
     private void leaveRoom() throws IOException {
-        NetworkManager.getInstance().send(new LeaveLobbyMessage());
-        NetworkManager.getInstance().removeObserver(this);
         App.setRoot("LobbyList");
+        NetworkManager.getInstance().removeObserver(this);
+        NetworkManager.getInstance().send(new LeaveLobbyMessage());
     }
 }

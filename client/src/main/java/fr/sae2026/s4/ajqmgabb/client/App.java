@@ -65,6 +65,10 @@ public class App extends Application {
     private static final long MOVE_COOLDOWN_NS = 150_000_000L; // 150 ms
     private static final long BOMB_COOLDOWN_NS = 300_000_000L; // 300 ms
 
+    // Limites de l'écran pour le calcul du tileSize
+    private static final int MAX_SCREEN_W = 1100;
+    private static final int MAX_SCREEN_H = 800;
+
     private static Scene scene;
     private static Stage mainStage;
     private static App   instance;
@@ -211,7 +215,12 @@ public class App extends Application {
             aiPlayers.add(new AIPlayer(strategy, aiView));
         }
 
-        renderer = new GameRenderer(maze);
+        // Calcul dynamique du tileSize pour que le labyrinthe tienne dans l'écran
+        int tileSize = Math.min(MAX_SCREEN_W / width, (MAX_SCREEN_H - 120) / height);
+        if (tileSize > 40) tileSize = 40;
+        if (tileSize < 12) tileSize = 12;
+
+        renderer = new GameRenderer(maze, tileSize);
         Canvas canvas = new Canvas(renderer.canvasWidth(), renderer.canvasHeight());
 
         // --- Barre audio ---
@@ -388,6 +397,10 @@ public class App extends Application {
             for (int y = 0; y < h; y++)
                 maze.getCell(x, y).setType(CellType.values()[cells[y * w + x] & 0xFF]);
 
+        int tileSize = Math.min(MAX_SCREEN_W / w, (MAX_SCREEN_H - 120) / h);
+        if (tileSize > 40) tileSize = 40;
+        if (tileSize < 12) tileSize = 12;
+
         // Création des PlayerView depuis les infos d'init
         allPlayers.clear();
         List<PlayerView> playerViews = new ArrayList<>();
@@ -403,7 +416,7 @@ public class App extends Application {
         List<BombView>      onlineBombs      = new ArrayList<>();
         List<ExplosionView> onlineExplosions = new ArrayList<>();
 
-        renderer = new GameRenderer(maze);
+        renderer = new GameRenderer(maze, tileSize);
         Canvas canvas = new Canvas(renderer.canvasWidth(), renderer.canvasHeight());
         scene.setRoot(new VBox(canvas));
         mainStage.setTitle("Bomberman — En ligne");

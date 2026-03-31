@@ -1,5 +1,6 @@
 package fr.sae2026.s4.ajqmgabb.server.network;
 
+import fr.sae2026.s4.ajqmgabb.common.network.LobbyListMessage;
 import fr.sae2026.s4.ajqmgabb.common.utils.logger.Logger;
 import fr.sae2026.s4.ajqmgabb.server.lobby.Lobby;
 import fr.sae2026.s4.ajqmgabb.server.lobby.LobbyManager;
@@ -46,6 +47,18 @@ public class BombermanServer {
         }
     }
 
+    // Actualise les menus de tous les joueurs
+    public void broadcastLobbyList() {
+        LobbyListMessage msg = lobbyManager.buildLobbyListMessage();
+        synchronized (clients) {
+            for (ClientHandler client : clients) {
+                if (client.getLobbyId() == null) {
+                    client.send(msg);
+                }
+            }
+        }
+    }
+
     /**
      * Appelé par ClientHandler à la déconnexion.
      * Retire le client et le sort de son salon.
@@ -62,6 +75,7 @@ public class BombermanServer {
                 } else {
                     lobby.broadcast(lobby.buildUpdateMessage());
                 }
+                broadcastLobbyList();
             }
         }
     }

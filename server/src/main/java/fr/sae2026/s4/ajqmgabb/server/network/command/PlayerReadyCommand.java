@@ -33,7 +33,6 @@ import java.util.Map;
  */
 public class PlayerReadyCommand implements MessageCommand {
 
-    private static final int  MAZE_SIZE       = 13;
     private static final int  COUNTDOWN_SECS  = 10;
     private static final long ACK_TIMEOUT_MS  = 10_000;
 
@@ -94,7 +93,7 @@ public class PlayerReadyCommand implements MessageCommand {
     private void sendGameInit(Lobby lobby) {
         List<ClientHandler> handlers    = lobby.getPlayers();
         int                 totalPlayers = handlers.size() + lobby.getAiCount();
-        Maze maze = new DFSMazeFactory().create(MAZE_SIZE, MAZE_SIZE, totalPlayers);
+        Maze maze = new DFSMazeFactory().create(lobby.getWidth(), lobby.getHeight(), totalPlayers);
 
         // Sérialisation de la carte (row-major, 1 octet = ordinal CellType)
         byte[] cells = new byte[maze.getWidth() * maze.getHeight()];
