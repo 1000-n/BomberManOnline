@@ -23,8 +23,9 @@ public class JoinLobbyCommand implements MessageCommand {
             String name = msg.getLobbyName().isEmpty()
                     ? sender.getPseudo() + "'s lobby"
                     : msg.getLobbyName();
-            lobby = manager.createLobby(name);
-            Logger.getInstance().info("Salon créé : " + lobby.getName() + " (" + lobby.getId() + ")");
+            lobby = manager.createLobby(name, msg.getAiCount());
+            Logger.getInstance().info("Salon créé : " + lobby.getName() + " (" + lobby.getId() + ")"
+                    + (msg.getAiCount() > 0 ? " — " + msg.getAiCount() + " IA" : ""));
         } else {
             lobby = manager.getLobby(msg.getLobbyId());
         }

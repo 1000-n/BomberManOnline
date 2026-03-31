@@ -1,5 +1,8 @@
 package fr.sae2026.s4.ajqmgabb.server.game;
 
+import fr.sae2026.s4.ajqmgabb.common.model.ai.AIPlayer;
+import fr.sae2026.s4.ajqmgabb.common.model.ai.Action;
+import fr.sae2026.s4.ajqmgabb.common.model.ai.GameState;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.*;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import fr.sae2026.s4.ajqmgabb.common.network.*;
@@ -9,6 +12,7 @@ import fr.sae2026.s4.ajqmgabb.server.network.ClientHandler;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.stream.Collectors;
 
 /**
  * Thread dédié à la boucle de jeu d'une partie.
@@ -32,24 +36,43 @@ public class GameSession extends Thread {
     private final Lobby                       lobby;
     private final Maze                        maze;
     private final List<Player>                players;
+    private final List<AIPlayer>              aiPlayers;
     private final Map<Integer, ClientHandler> clientById;
 
     private final List<Bomb>      activeBombs      = new ArrayList<>();
     private final List<Explosion> activeExplosions = new ArrayList<>();
     private final ConcurrentLinkedQueue<PlayerInput> inputQueue = new ConcurrentLinkedQueue<>();
     private final Set<Integer>    reportedDeaths   = new HashSet<>();
+    private final Map<Integer, String> aiNames;
 
     private int bombIdCounter = 0;
 
+    //Constructeur sans IA
     public GameSession(Lobby lobby, Maze maze, List<Player> players,
                        Map<Integer, ClientHandler> clientById) {
+        this(lobby, maze, players, clientById, List.of());
+    }
+
+    //Constructeur avec IA
+    public GameSession(Lobby lobby, Maze maze, List<Player> players,
+                       Map<Integer, ClientHandler> clientById,
+                       List<AIPlayer> aiPlayers) {
         super("game-" + lobby.getId());
         setDaemon(true);
         this.lobby      = lobby;
         this.maze       = maze;
         this.players    = players;
         this.clientById = clientById;
+        this.aiPlayers  = aiPlayers;
+        this.aiNames    = aiPlayers.stream()
+                .collect(Collectors.toMap(
+                        ai -> ai.getPlayer().getId(),
+                        ai -> ai.getPlayer().getId() + "-IA"
+                ));
     }
+
+
+
 
     // -----------------------------------------------------------------------
     // API publique (thread-safe) — appelée depuis les ClientHandler threads
@@ -94,6 +117,7 @@ public class GameSession extends Thread {
     // -----------------------------------------------------------------------
 
     private void tick(long nowMs) {
+        computeAiInputs();
         processInputs(nowMs);
         updatePlayers(nowMs);
         updateBombs(nowMs);
@@ -112,6 +136,22 @@ public class GameSession extends Thread {
                     Bomb bomb = p.placeBomb(nowMs);
                     if (bomb != null) activeBombs.add(bomb);
                 }
+            }
+        }
+    }
+
+    private void computeAiInputs() {
+        if (aiPlayers.isEmpty()) return;
+        GameState state = buildAiGameState();
+        for (AIPlayer ai : aiPlayers) {
+            Action action = ai.act(state);
+            switch (action) {
+                case MOVE_UP    -> inputQueue.offer(new PlayerInput.Move(ai.getPlayer().getId(), Direction.UP));
+                case MOVE_DOWN  -> inputQueue.offer(new PlayerInput.Move(ai.getPlayer().getId(), Direction.DOWN));
+                case MOVE_LEFT  -> inputQueue.offer(new PlayerInput.Move(ai.getPlayer().getId(), Direction.LEFT));
+                case MOVE_RIGHT -> inputQueue.offer(new PlayerInput.Move(ai.getPlayer().getId(), Direction.RIGHT));
+                case PLACE_BOMB -> inputQueue.offer(new PlayerInput.PlaceBomb(ai.getPlayer().getId()));
+                case IDLE       -> {}
             }
         }
     }
@@ -202,6 +242,11 @@ public class GameSession extends Thread {
 
     private String clientPseudo(int playerId) {
         ClientHandler ch = clientById.get(playerId);
-        return ch != null ? ch.getPseudo() : "Joueur#" + playerId;
+        if (ch != null) return ch.getPseudo();
+        return aiNames.getOrDefault(playerId, "Joueur#" + playerId);
+    }
+
+    private GameState buildAiGameState() {
+        return new GameState(maze, players, activeBombs);
     }
 }

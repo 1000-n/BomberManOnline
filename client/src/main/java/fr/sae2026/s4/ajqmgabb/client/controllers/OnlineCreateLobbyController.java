@@ -24,6 +24,7 @@ public class OnlineCreateLobbyController implements NetworkObserver {
     @FXML private Spinner<Integer> customWidthSpinner;
     @FXML private Spinner<Integer> customHeightSpinner;
     @FXML private Spinner<Integer> maxPlayersSpinner;
+    @FXML private Spinner<Integer> aiCountSpinner;
 
     @FXML
     public void initialize() {
@@ -35,6 +36,7 @@ public class OnlineCreateLobbyController implements NetworkObserver {
         checkCustomSizeVisibility();
         SpinnerValueFactory<Integer> playerFactory = new SpinnerValueFactory.IntegerSpinnerValueFactory(2, 8, 4);
         maxPlayersSpinner.setValueFactory(playerFactory);
+        aiCountSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 3, 0));
 
         NetworkManager.getInstance().addObserver(this);
     }
@@ -64,8 +66,9 @@ public class OnlineCreateLobbyController implements NetworkObserver {
             finalHeight = Integer.parseInt(parts[1]);
         }
         int maxPlayers = maxPlayersSpinner.getValue();
-        System.out.println("Demande de création -> Nom: " + lobbyName + " | Taille: " + finalWidth + "x" + finalHeight + " | Max Joueurs: " + maxPlayers);
-        JoinLobbyMessage msg = new JoinLobbyMessage("", lobbyName);
+        int aiCount    = aiCountSpinner.getValue();
+        System.out.println("Demande de création -> Nom: " + lobbyName + " | Taille: " + finalWidth + "x" + finalHeight + " | Max Joueurs: " + maxPlayers + " | IA: " + aiCount);
+        JoinLobbyMessage msg = new JoinLobbyMessage("", lobbyName, aiCount);
         NetworkManager.getInstance().send(msg);
     }
 
