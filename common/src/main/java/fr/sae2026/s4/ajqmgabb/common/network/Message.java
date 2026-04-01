@@ -29,7 +29,11 @@ public abstract class Message {
      */
     public static Message readFrom(DataInputStream in) throws IOException {
         int typeId = in.readUnsignedByte();
-        MessageType type = MessageType.values()[typeId];
+        MessageType[] types = MessageType.values();
+        if (typeId >= types.length) {
+            throw new IOException("Type de message inconnu : " + typeId + " (connexion non-Bomberman ?)");
+        }
+        MessageType type = types[typeId];
         return switch (type) {
             case CONNECT       -> ConnectMessage.read(in);
             case LOBBY_LIST    -> LobbyListMessage.read(in);
