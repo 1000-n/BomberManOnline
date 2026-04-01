@@ -2,58 +2,52 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox alignment="CENTER" prefHeight="400.0" prefWidth="600.0" spacing="15.0"
+<VBox alignment="CENTER" prefHeight="400" prefWidth="600" spacing="12"
+      stylesheets="@styles.css"
       xmlns="http://javafx.com/javafx/17"
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="fr.sae2026.s4.ajqmgabb.client.controllers.GameOverController">
+    <padding><Insets top="40" right="60" bottom="40" left="60"/></padding>
 
-    <padding><Insets bottom="20.0" left="20.0" right="20.0" top="20.0"/></padding>
+    <!-- Titre : "Victoire !" ou "Défaite" — couleur injectée par le contrôleur -->
+    <Label fx:id="titleLabel" styleClass="lbl-title"/>
 
-    <!-- Titre : "Victoire !" ou "Défaite" -->
-    <Label fx:id="titleLabel"
-           style="-fx-font-size: 28px; -fx-font-weight: bold;" />
+    <!-- Vainqueur -->
+    <Label fx:id="winnerLabel" styleClass="lbl-subtitle"/>
 
-    <!-- Sous-titre : nom du vainqueur -->
-    <Label fx:id="winnerLabel"
-           style="-fx-font-size: 14px; -fx-text-fill: gray;" />
+    <Region prefHeight="20"/>
 
-    <VBox alignment="CENTER" spacing="10.0" VBox.vgrow="ALWAYS">
+    <VBox alignment="CENTER" spacing="10" VBox.vgrow="ALWAYS">
 
         <!-- Mode multijoueur -->
         <Button fx:id="rejoinLobbyBtn"
-                mnemonicParsing="false"
                 onAction="#rejoinLobby"
-                prefWidth="200.0"
-                style="-fx-font-weight: bold; -fx-background-color: #4CAF50; -fx-text-fill: white;"
-                text="Rejoindre le lobby" />
+                prefWidth="220" prefHeight="40"
+                styleClass="btn-success"
+                text="Rejoindre le lobby"/>
 
         <Button fx:id="lobbyListBtn"
-                mnemonicParsing="false"
                 onAction="#goToLobbyList"
-                prefWidth="200.0"
-                text="Liste des salons" />
+                prefWidth="220" prefHeight="40"
+                text="Liste des salons"/>
 
-        <!-- Visible uniquement pour les joueurs morts en multi -->
         <Button fx:id="spectateBtn"
-                mnemonicParsing="false"
-                prefWidth="200.0"
-                text="Spectater" />
+                prefWidth="220" prefHeight="40"
+                text="Spectater"/>
 
         <!-- Mode solo -->
         <Button fx:id="relancerBtn"
-                mnemonicParsing="false"
                 onAction="#relancer"
-                prefWidth="200.0"
-                style="-fx-font-weight: bold; -fx-background-color: #4CAF50; -fx-text-fill: white;"
-                text="Relancer" />
+                prefWidth="220" prefHeight="40"
+                styleClass="btn-success"
+                text="Relancer"/>
 
         <Button fx:id="configBtn"
-                mnemonicParsing="false"
                 onAction="#goToConfig"
-                prefWidth="200.0"
-                text="Menu configuration" />
-
+                prefWidth="220" prefHeight="40"
+                text="Menu configuration"/>
     </VBox>
 </VBox>

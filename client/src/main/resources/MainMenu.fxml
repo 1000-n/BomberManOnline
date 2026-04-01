@@ -1,11 +1,41 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
-<?import javafx.scene.layout.VBox?>
-<?import javafx.scene.control.Label?>
+<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.media.MediaView?>
 
-<VBox alignment="CENTER" spacing="20.0" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="fr.sae2026.s4.ajqmgabb.client.controllers.MainMenuController">
-    <Label text="BOMBERMAN - LAUNCHER" style="-fx-font-size: 24px; -fx-font-weight: bold;"/>
-    <Button text="Jouer en Local (Hors-Ligne)" onAction="#goToOfflineConfig" prefWidth="200"/>
-    <Button text="Jouer en Ligne (Multijoueur)" onAction="#goToOnlineLobbyList" prefWidth="200"/>
-</VBox>
+<StackPane prefWidth="610" prefHeight="730"
+           stylesheets="@styles.css"
+           xmlns="http://javafx.com/javafx/17"
+           xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="fr.sae2026.s4.ajqmgabb.client.controllers.MainMenuController">
+
+    <!-- Fond vidéo — recadrage et viewport gérés par le contrôleur -->
+    <MediaView fx:id="videoView" fitWidth="610" fitHeight="730" preserveRatio="false"/>
+
+    <!-- Vignette : fondu sombre en haut et en bas -->
+    <Region mouseTransparent="true" styleClass="vignette-overlay"/>
+
+    <!-- Titre flottant en haut -->
+    <VBox alignment="TOP_CENTER" style="-fx-background-color: transparent;" mouseTransparent="true">
+        <padding><Insets top="60"/></padding>
+        <Label text="BOMBERMAN" styleClass="lbl-title-main"/>
+        <Label text="MULTIJOUEUR · TEMPS RÉEL" styleClass="lbl-subtitle-main"/>
+    </VBox>
+
+    <!-- Carte boutons centrée en bas -->
+    <VBox alignment="BOTTOM_CENTER" style="-fx-background-color: transparent;">
+        <padding><Insets bottom="80"/></padding>
+        <VBox alignment="CENTER" spacing="12" styleClass="menu-card">
+            <padding><Insets top="28" right="48" bottom="28" left="48"/></padding>
+            <Button text="Jouer en Local" onAction="#goToOfflineConfig"
+                    prefWidth="240" prefHeight="44" styleClass="btn-primary"/>
+            <Button text="Jouer en Ligne" onAction="#goToOnlineLobbyList"
+                    prefWidth="240" prefHeight="44" styleClass="btn-info"/>
+        </VBox>
+    </VBox>
+
+</StackPane>

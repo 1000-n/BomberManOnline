@@ -48,7 +48,7 @@ public class App extends Application {
     public void start(Stage stage) throws Exception {
         instance  = this;
         mainStage = stage;
-        scene = new Scene(loadFXML("MainMenu"), 600, 400);
+        scene = new Scene(loadFXML("MainMenu"), 610, 730);
         stage.setTitle("Bomberman - Launcher");
         stage.setScene(scene);
         stage.setResizable(false);
@@ -62,8 +62,12 @@ public class App extends Application {
 
     public static void setRoot(String fxml) throws IOException {
         scene.setRoot(loadFXML(fxml));
-        mainStage.setWidth(600);
-        mainStage.setHeight(400);
+        if ("MainMenu".equals(fxml)) {
+            resizeStage(610, 730);
+        } else {
+            mainStage.setWidth(600);
+            mainStage.setHeight(400);
+        }
     }
 
     /** Remplace la racine de la scène par un nœud JavaFX (mode jeu). */
