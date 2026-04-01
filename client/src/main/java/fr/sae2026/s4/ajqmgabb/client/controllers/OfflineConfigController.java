@@ -45,8 +45,8 @@ public class OfflineConfigController {
         enemyCountSpinner.setValueFactory(enemyFactory);
 
         // Profils des IA
-        iaTypeCombo.getItems().addAll("Kamikaze (Agressive)", "Survivant (Défensive)", "Stratège (Équilibrée)");
-        iaTypeCombo.getSelectionModel().select(2);
+        iaTypeCombo.getItems().addAll("Aléatoire", "Kamikaze (Agressive)", "Survivant (Défensive)", "Stratège (Équilibrée)");
+        iaTypeCombo.getSelectionModel().select(0);
 
         // Type d'algo de génération de la map
         algoCombo.getItems().addAll(GenerationAlgorithm.values());
