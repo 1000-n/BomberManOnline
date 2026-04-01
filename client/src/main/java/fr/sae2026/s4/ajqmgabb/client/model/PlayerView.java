@@ -45,12 +45,17 @@ public class PlayerView extends Player {
     private boolean   isWalking   = false;
     private long      lastFrameMs = 0;
 
-    private double visualX;
-    private double visualY;
-    private double targetX;
-    private double targetY;
-    private long   lastUpdateMs = -1L;
-    private long   deathStartMs = -1L;
+    private double  visualX;
+    private double  visualY;
+    private double  targetX;
+    private double  targetY;
+    private long    lastUpdateMs = -1L;
+    private long    deathStartMs = -1L;
+
+    /** HP au tick précédent — pour détecter un dégât dans update(). */
+    private int  prevHp = -1;
+    /** true si le joueur a pris un dégât depuis le dernier update(). */
+    private boolean damagedThisTick = false;
 
     public PlayerView(int id, int x, int y, int charId) {
         super(id, x, y);
@@ -111,6 +116,11 @@ public class PlayerView extends Player {
 
     @Override
     public void update(long nowMs) {
+        // Détecter si un dégât a été encaissé depuis le dernier tick
+        if (prevHp < 0) prevHp = getHp();
+        damagedThisTick = getHp() < prevHp;
+        prevHp = getHp();
+
         super.update(nowMs);
 
         // Avance la position visuelle vers la cible
@@ -170,5 +180,17 @@ public class PlayerView extends Player {
     public int getDeathFrame(long nowMs) {
         if (deathStartMs < 0) return 0;
         return (int) Math.min(DEATH_FRAMES - 1, (nowMs - deathStartMs) / DEATH_FRAME_MS);
+    }
+
+    /** true si le joueur a encaissé un dégât dans le tick courant. */
+    public boolean wasDamagedThisTick() { return damagedThisTick; }
+
+    /**
+     * Retourne true si le sprite doit être affiché cette frame (clignotement
+     * pendant l'invincibilité : visible 100 ms, invisible 100 ms).
+     */
+    public boolean isVisibleThisFrame(long nowMs) {
+        if (!isInvincible()) return true;
+        return (nowMs / 100) % 2 == 0;
     }
 }

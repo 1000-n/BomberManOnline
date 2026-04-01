@@ -48,6 +48,8 @@ public class App extends Application {
     public void start(Stage stage) throws Exception {
         instance  = this;
         mainStage = stage;
+        // Pré-chargement de tous les sons dès le lancement (évite tout freeze en jeu)
+        new Thread(() -> AudioManager.getInstance(), "audio-preload").start();
         scene = new Scene(loadFXML("MainMenu"), 600, 400);
         stage.setTitle("Bomberman - Launcher");
         stage.setScene(scene);
@@ -145,6 +147,7 @@ public class App extends Application {
 
     private static void switchLoop(GameLoop newLoop) {
         if (currentLoop != null) currentLoop.stop();
+        AudioManager.getInstance().stopWin(); // coupe la victoire si on relance
         currentLoop = newLoop;
         currentLoop.start();
     }
