@@ -52,6 +52,7 @@ public abstract class Message {
             case GAME_OVER     -> GameOverMessage.read(in);
             case COUNTDOWN            -> CountdownMessage.read(in);
             case REQUEST_LOBBY_STATE  -> RequestLobbyStateMessage.read(in);
+            case NUCLEAR_EXPLODE      -> NuclearExplodeMessage.read(in);
         };
     }
 }

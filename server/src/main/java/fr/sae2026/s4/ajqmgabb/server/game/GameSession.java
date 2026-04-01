@@ -4,6 +4,7 @@ import fr.sae2026.s4.ajqmgabb.common.model.ai.AIPlayer;
 import fr.sae2026.s4.ajqmgabb.common.model.ai.Action;
 import fr.sae2026.s4.ajqmgabb.common.model.ai.GameState;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.*;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.CellType;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import fr.sae2026.s4.ajqmgabb.common.network.*;
 import fr.sae2026.s4.ajqmgabb.common.utils.logger.Logger;
@@ -34,6 +35,10 @@ public class GameSession extends Thread {
 
     private static final long TICK_MS = 1_000L / 60; // ~16 ms
 
+    private static final long   POWERUP_SPAWN_INTERVAL_MS    = 15_000L;
+    private static final long   POWERUP_FIRST_SPAWN_DELAY_MS = 10_000L;
+    private static final Random RNG = new Random();
+
     private final Lobby                       lobby;
     private final Maze                        maze;
     private final List<Player>                players;
@@ -42,6 +47,9 @@ public class GameSession extends Thread {
 
     private final List<Bomb>      activeBombs      = new ArrayList<>();
     private final List<Explosion> activeExplosions = new ArrayList<>();
+    private final List<PowerUp>   powerUps         = new ArrayList<>();
+    private long lastPowerUpSpawnMs = 0;
+    private NuclearBomb nuclearBomb = null;
     private final ConcurrentLinkedQueue<PlayerInput> inputQueue = new ConcurrentLinkedQueue<>();
     private final Set<Integer>    reportedDeaths   = new HashSet<>();
     private final Map<Integer, String> aiNames;
@@ -105,16 +113,17 @@ public class GameSession extends Thread {
 
     @Override
     public void run() {
+        if (RNG.nextDouble() < 0.30) nuclearBomb = NuclearBomb.spawnAtCenter(maze);
         Logger.getInstance().info("Partie démarrée : « " + lobby.getName() + " »");
         try {
             while (!Thread.currentThread().isInterrupted()) {
-                long start = System.currentTimeMillis();
+                long start = System.nanoTime() / 1_000_000;
 
                 tick(start);
 
                 if (isGameOver()) break;
 
-                long sleep = TICK_MS - (System.currentTimeMillis() - start);
+                long sleep = TICK_MS - (System.nanoTime() / 1_000_000 - start);
                 if (sleep > 0) Thread.sleep(sleep);
             }
         } catch (InterruptedException e) {
@@ -134,6 +143,8 @@ public class GameSession extends Thread {
         processInputs(nowMs);
         updatePlayers(nowMs);
         updateBombs(nowMs);
+        updatePowerUps(nowMs);
+        updateNuclearBomb(nowMs);
         activeExplosions.removeIf(e -> !e.isActive(nowMs));
         lobby.broadcast(buildGameStateMessage(nowMs));
         if (udpBroadcaster != null) udpBroadcaster.broadcast(frameNumber++, players);
@@ -171,6 +182,66 @@ public class GameSession extends Thread {
 
     private void updatePlayers(long nowMs) {
         for (Player p : players) p.update(nowMs);
+    }
+
+    private void updatePowerUps(long nowMs) {
+        for (PowerUp pu : powerUps) {
+            if (pu.isCollected()) continue;
+            for (Player p : players) pu.tryCollect(p, nowMs);
+        }
+        powerUps.removeIf(PowerUp::isCollected);
+
+        if (lastPowerUpSpawnMs == 0) {
+            lastPowerUpSpawnMs = nowMs + POWERUP_FIRST_SPAWN_DELAY_MS - POWERUP_SPAWN_INTERVAL_MS;
+            return;
+        }
+        if (nowMs - lastPowerUpSpawnMs >= POWERUP_SPAWN_INTERVAL_MS) {
+            trySpawnOnePowerUp();
+            lastPowerUpSpawnMs = nowMs;
+        }
+    }
+
+    private void trySpawnOnePowerUp() {
+        int maxActive = Math.max(1, Math.min(3, (maze.getWidth() * maze.getHeight()) / 100))
+                        * PowerUpType.values().length;
+        if (powerUps.size() >= maxActive) return;
+        List<int[]> candidates = collectFreeCells();
+        if (candidates.isEmpty()) return;
+        int[] pos = candidates.get(RNG.nextInt(candidates.size()));
+        PowerUpType type = PowerUpType.values()[RNG.nextInt(PowerUpType.values().length)];
+        powerUps.add(new PowerUp(pos[0], pos[1], type));
+    }
+
+    private void updateNuclearBomb(long nowMs) {
+        if (nuclearBomb == null || nuclearBomb.hasExploded()) return;
+        nuclearBomb.tryActivate(players, nowMs);
+        List<int[]> cells = nuclearBomb.update(nowMs, maze, players);
+        if (cells != null) {
+            int[] flat = new int[cells.size() * 2];
+            for (int i = 0; i < cells.size(); i++) {
+                flat[i * 2]     = cells.get(i)[0];
+                flat[i * 2 + 1] = cells.get(i)[1];
+            }
+            lobby.broadcast(new NuclearExplodeMessage(flat));
+            notifyNewDeaths();
+        }
+    }
+
+    private List<int[]> collectFreeCells() {
+        List<int[]> cells = new ArrayList<>();
+        for (int x = 1; x < maze.getWidth() - 1; x++) {
+            for (int y = 1; y < maze.getHeight() - 1; y++) {
+                if (maze.getCell(x, y).getType() != CellType.FLOOR) continue;
+                final int fx = x, fy = y;
+                boolean occupied = players.stream()
+                    .anyMatch(p -> p.isAlive() && p.getX() == fx && p.getY() == fy);
+                if (occupied) continue;
+                occupied = powerUps.stream()
+                    .anyMatch(pu -> !pu.isCollected() && pu.getX() == fx && pu.getY() == fy);
+                if (!occupied) cells.add(new int[]{fx, fy});
+            }
+        }
+        return cells;
     }
 
     private void updateBombs(long nowMs) {
@@ -234,16 +305,27 @@ public class GameSession extends Thread {
         for (int i = 0; i < players.size(); i++) {
             Player p = players.get(i);
             pArr[i] = new GameStateMessage.PlayerState(
-                    p.getId(), p.getX(), p.getY(), p.getHp(), p.isAlive(), p.getAvailableBombs());
+                    p.getId(), p.getX(), p.getY(), p.getHp(), p.isAlive(), p.getAvailableBombs(),
+                    p.isSpeedBoosted(), p.isInvincible());
         }
         GameStateMessage.BombState[] bArr = new GameStateMessage.BombState[activeBombs.size()];
         for (int i = 0; i < activeBombs.size(); i++) {
-            Bomb b       = activeBombs.get(i);
-            long remaining = b.getFuseDurationMs() - (nowMs - b.getPlacedAt());
+            Bomb b = activeBombs.get(i);
             bArr[i] = new GameStateMessage.BombState(
-                    i, b.getX(), b.getY(), Math.max(0, remaining));
+                    i, b.getX(), b.getY(), Math.max(0, b.getFuseDurationMs() - (nowMs - b.getPlacedAt())));
         }
-        return new GameStateMessage(pArr, bArr);
+        GameStateMessage.PowerUpState[] puArr = powerUps.stream()
+                .filter(pu -> !pu.isCollected())
+                .map(pu -> new GameStateMessage.PowerUpState(pu.getX(), pu.getY(), pu.getType()))
+                .toArray(GameStateMessage.PowerUpState[]::new);
+        GameStateMessage.NuclearBombState nukeState = null;
+        if (nuclearBomb != null && !nuclearBomb.hasExploded()) {
+            nukeState = new GameStateMessage.NuclearBombState(
+                    nuclearBomb.getX(), nuclearBomb.getY(),
+                    nuclearBomb.isActivated(),
+                    nuclearBomb.getCountdownRemainingMs(nowMs));
+        }
+        return new GameStateMessage(pArr, bArr, puArr, nukeState);
     }
 
     // -----------------------------------------------------------------------
