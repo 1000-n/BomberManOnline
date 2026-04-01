@@ -17,8 +17,6 @@ import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import fr.sae2026.s4.ajqmgabb.common.network.BombPlaceMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.ChatMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.PlayerMoveMessage;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -71,11 +69,9 @@ public class OnlineGameLoop extends GameLoop {
     @Override
     protected void buildScene() {
         StackPane gameArea = new StackPane(canvas);
-        StackPane.setAlignment(chatOverlay, Pos.BOTTOM_CENTER);
-        StackPane.setMargin(chatOverlay, new Insets(0, 0, 8, 0));
-        gameArea.getChildren().add(chatOverlay);
-        App.setSceneRoot(new VBox(gameArea, AudioBar.build()));
-        App.resizeStage(renderer.canvasWidth(), renderer.canvasHeight() + 44);
+        // Chat intégré dans le layout entre le jeu et le contrôle de volume
+        App.setSceneRoot(new VBox(gameArea, chatOverlay, AudioBar.build()));
+        App.resizeStage(renderer.canvasWidth(), renderer.canvasHeight() + 44 + 32);
         App.getMainStage().setTitle("Bomberman — En ligne");
         AudioManager.getInstance().play();
     }
@@ -86,6 +82,10 @@ public class OnlineGameLoop extends GameLoop {
         chatOverlay.attachToScene(App.getScene());
         input.attach(App.getScene());
         gameController = new GameController(localPlayerId, playerViews, bombs, explosions, maze, powerUps);
+        gameController.setOnWin(() -> {
+            renderer.setWon(true);
+            AudioManager.getInstance().playWin();
+        });
         NetworkManager.getInstance().addObserver(gameController);
         NetworkManager.getInstance().addObserver(chatOverlay);
         NetworkManager.getInstance().addUdpObserver(gameController);
@@ -94,7 +94,7 @@ public class OnlineGameLoop extends GameLoop {
 
     @Override
     protected void onTick(long now, long nowMs) {
-        if (localPlayer != null && localPlayer.isAlive()) {
+        if (localPlayer != null && localPlayer.isAlive() && !chatOverlay.isActive()) {
             input.setSpeedMode(localPlayer.isSpeedBoosted());
             Direction dir = input.pollMove(now);
             if (dir != null) NetworkManager.getInstance().send(new PlayerMoveMessage(dir));
@@ -103,6 +103,8 @@ public class OnlineGameLoop extends GameLoop {
                 AudioManager.getInstance().playExplosion();
             }
         }
+        // Purger les explosions expirées (même nowMs que le renderer — cohérence garantie)
+        explosions.removeIf(exp -> !exp.isActive(nowMs));
         // Avancer la position visuelle de tous les joueurs vers leur cible serveur
         for (PlayerView pv : playerViews) pv.update(nowMs);
         List<Player> allForRender = new ArrayList<>(playerViews);

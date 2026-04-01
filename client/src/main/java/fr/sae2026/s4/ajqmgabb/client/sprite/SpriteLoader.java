@@ -11,54 +11,66 @@ import java.util.Map;
  * Charge et met en cache les sprites JavaFX.
  *
  * Stratégie de chargement dans l'ordre :
- *  1. Classpath /sprites/output/... (après mvn compile, resource configurée dans pom.xml)
- *  2. Filesystem ../sprites/output/... (run depuis l'IDE, workdir = module client/)
- *  3. Filesystem sprites/output/...   (workdir = racine projet)
+ *  1. Classpath /sprites/output/[prefix]... (après mvn compile)
+ *  2. Filesystem ../sprites/output/[prefix]... (workdir = module client/)
+ *  3. Filesystem sprites/output/[prefix]...   (workdir = racine projet)
  *
- * Si aucun chemin ne trouve le fichier, une RuntimeException est levée.
- * Les images réussies sont mises en cache pour ne pas recharger à chaque frame.
+ * Le {@code prefix} (sous-dossier optionnel) permet de charger des thèmes
+ * alternatifs : {@code new SpriteLoader("jacquier_mode")} cherche dans
+ * {@code sprites/output/jacquier_mode/}.
  */
 public class SpriteLoader {
 
-    private static final String CP_BASE = "/sprites/output/";
-
+    private final String prefix;   // ex. "" ou "jacquier_mode/"
     private final Map<String, Image> cache = new HashMap<>();
 
-    private Image load(String relative) {
-        if (cache.containsKey(relative)) return cache.get(relative);
+    /** Constructeur par défaut : sprites/output/ */
+    public SpriteLoader() {
+        this("");
+    }
+
+    /**
+     * @param subfolder sous-dossier relatif à sprites/output/ (vide = racine)
+     */
+    public SpriteLoader(String subfolder) {
+        this.prefix = subfolder.isEmpty() ? "" : subfolder + "/";
+    }
+
+    /** Chargement par chemin relatif au dossier de base du loader. Package-protected. */
+    Image load(String relative) {
+        String key = prefix + relative;
+        if (cache.containsKey(key)) return cache.get(key);
 
         // 1. Classpath (build Maven)
-        var url = getClass().getResource(CP_BASE + relative);
+        var url = getClass().getResource("/sprites/output/" + key);
         if (url != null) {
             Image img = new Image(url.toExternalForm());
-            cache.put(relative, img);
+            cache.put(key, img);
             return img;
         }
 
         // 2. Filesystem — workdir = client/
-        File f = new File("../sprites/output/" + relative);
+        File f = new File("../sprites/output/" + key);
         if (f.exists()) {
             Image img = new Image(f.toURI().toString());
-            cache.put(relative, img);
+            cache.put(key, img);
             return img;
         }
 
         // 3. Filesystem — workdir = racine projet
-        f = new File("sprites/output/" + relative);
+        f = new File("sprites/output/" + key);
         if (f.exists()) {
             Image img = new Image(f.toURI().toString());
-            cache.put(relative, img);
+            cache.put(key, img);
             return img;
         }
 
-        // Sprite manquant : on met null en cache pour ne pas retenter à chaque frame
-        System.err.println("[SpriteLoader] Sprite introuvable : " + relative);
-        cache.put(relative, null);
+        System.err.println("[SpriteLoader] Sprite introuvable : " + key);
+        cache.put(key, null);
         return null;
     }
 
     // --- Personnages ---
-    // Nommage : {N|D|W|E}_{0|1|2}.png  +  R_0.png (idle)
 
     public Image getCharacterWalking(int charId, Direction dir, int frame) {
         String code = switch (dir) {
@@ -93,8 +105,7 @@ public class SpriteLoader {
 
     public Image getWinImage() { return load("win.gif"); }
 
-    // --- Explosions : explosion_{variant}_{frame}, 8 variants × 14 frames ---
-    // Frames disponibles par variante : 0-13 pour les variantes 0-6, 0-12 pour la variante 7.
+    // --- Explosions : explosion_{variant}_{frame} ---
 
     private static final int[] EXPLOSION_MAX_FRAME = {13, 13, 13, 13, 13, 13, 13, 12};
 
@@ -103,7 +114,7 @@ public class SpriteLoader {
         return load("explosions/explosion_" + variant + "_" + Math.min(frame, maxFrame) + ".png");
     }
 
-    // --- Sol : ground_01 … ground_06 ---
+    // --- Sol ---
 
     public Image getGround(int variant) {
         return load("ground/ground_05.png");

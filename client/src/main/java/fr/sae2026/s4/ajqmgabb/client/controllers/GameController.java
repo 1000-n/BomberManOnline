@@ -18,6 +18,8 @@ import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import fr.sae2026.s4.ajqmgabb.common.network.*;
 
 import fr.sae2026.s4.ajqmgabb.client.audio.AudioManager;
+import javafx.animation.PauseTransition;
+import javafx.util.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +58,9 @@ public class GameController implements NetworkObserver, UdpPositionObserver {
 
     private NuclearBomb nuclearBomb     = null;
     private boolean     alarmPlaying    = false;
+    private Runnable    onWin           = null;
+
+    public void setOnWin(Runnable onWin) { this.onWin = onWin; }
 
     public NuclearBomb getNuclearBomb() { return nuclearBomb; }
 
@@ -136,8 +141,7 @@ public class GameController implements NetworkObserver, UdpPositionObserver {
             nuclearBomb = null;
         }
 
-        // Purger les explosions expirées
-        explosions.removeIf(e -> !e.isActive(nowMs));
+        // Les explosions expirées sont purgées dans OnlineGameLoop.onTick() avec le même nowMs que le renderer.
     }
 
     private void handleBombExplode(BombExplodeMessage bem) {
@@ -176,7 +180,14 @@ public class GameController implements NetworkObserver, UdpPositionObserver {
     private void handleGameOver(GameOverMessage gom) {
         NetworkManager.getInstance().removeObserver(this);
         boolean isWinner = gom.getWinnerId() == localPlayerId;
-        App.showGameOver(gom.getWinnerPseudo(), isWinner, true);
+        if (isWinner && onWin != null) {
+            onWin.run();
+            PauseTransition delay = new PauseTransition(Duration.seconds(15));
+            delay.setOnFinished(e -> App.showGameOver(gom.getWinnerPseudo(), true, true));
+            delay.play();
+        } else {
+            App.showGameOver(gom.getWinnerPseudo(), isWinner, true);
+        }
     }
 
     // -----------------------------------------------------------------------

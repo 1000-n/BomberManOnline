@@ -63,6 +63,16 @@ public class Lobby {
     }
 
     /**
+     * Gère la déconnexion d'un joueur : le tue s'il est en partie, puis le retire du salon.
+     */
+    public synchronized void handlePlayerDisconnect(ClientHandler player) {
+        if (state instanceof InGameState && gameSession != null) {
+            gameSession.killPlayer(player);
+        }
+        removePlayer(player);
+    }
+
+    /**
      * Bascule l'état prêt d'un joueur.
      * Si tous sont prêts, déclenche automatiquement le countdown (via WaitingState).
      * Si un joueur se déprête pendant le countdown, l'annule (via StartingState).

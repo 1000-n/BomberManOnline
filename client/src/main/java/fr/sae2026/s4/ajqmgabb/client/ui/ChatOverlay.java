@@ -6,36 +6,38 @@ import fr.sae2026.s4.ajqmgabb.common.network.ChatMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.Message;
 import javafx.event.EventHandler;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.layout.*;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
-
 import java.util.function.Consumer;
 
 /**
- * Overlay de chat en jeu — affiché en superposition sur le canvas.
+ * Barre de chat intégrée dans le layout (entre le canvas et l'AudioBar).
  *
- * - T         : ouvre le champ de saisie
- * - ENTRÉE    : envoie le message (si champ ouvert et non vide)
- * - ÉCHAP     : ferme le champ sans envoyer
- * - Touches jeu (WASD/flèches/bombe) consommées pendant la saisie
- *   pour ne pas déplacer le joueur en tapant.
+ * Comportement :
+ *  - {@link KeyBindings#getChat()} : ouvre le champ de saisie
+ *  - ENTRÉE   : envoie le message
+ *  - ÉCHAP    : ferme le champ sans envoyer
+ *  - Les touches de jeu sont bloquées pendant la saisie
  *
- * Implémente {@link NetworkObserver} pour recevoir les ChatMessage du serveur.
- * À enregistrer/désenregistrer via NetworkManager comme tout autre observateur.
+ * Les messages disparaissent automatiquement après {@value MSG_LIFETIME_S}s.
  */
 public class ChatOverlay extends VBox implements NetworkObserver {
 
-    private static final int    MAX_MESSAGES = 8;
-    private static final double PANEL_WIDTH  = 300;
+    private static final int    MAX_MESSAGES = 6;
+    private static final double MSG_WIDTH    = 400;
 
-    private final VBox      messagesBox = new VBox(3);
+    private final VBox      messagesBox = new VBox(2);
     private final TextField inputField  = new TextField();
-    private final Label     hint        = new Label("T : ouvrir le chat");
+    private final Label     hint        = new Label();
+    private final HBox      inputRow    = new HBox(6);
     private boolean         active      = false;
 
     private final Consumer<String>       onSend;
@@ -44,43 +46,49 @@ public class ChatOverlay extends VBox implements NetworkObserver {
     public ChatOverlay(Consumer<String> onSend) {
         this.onSend = onSend;
 
-        // Fond semi-transparent (Background ne propage pas l'opacité aux enfants)
-        setBackground(new Background(new BackgroundFill(
-                Color.color(0, 0, 0, 0.55),
-                new CornerRadii(6),
-                Insets.EMPTY)));
-        setPadding(new Insets(6, 8, 6, 8));
-        setMaxWidth(PANEL_WIDTH);
-        setSpacing(4);
+        // Style de la barre — identique à l'AudioBar
+        setStyle("-fx-background-color: #1a1a2e;" +
+                 "-fx-border-color: #1e1e40 transparent transparent transparent;" +
+                 "-fx-border-width: 1 0 0 0;");
+        setPadding(new Insets(5, 12, 5, 12));
+        setSpacing(2);
 
-        // Zone messages
-        messagesBox.setMaxWidth(PANEL_WIDTH);
+        // Messages
+        messagesBox.setMaxWidth(MSG_WIDTH);
 
-        // Hint permanent (masqué dès qu'il y a des messages)
+        // Hint
+        refreshHint();
         hint.setTextFill(Color.color(1, 1, 1, 0.45));
-        hint.setStyle("-fx-font-size: 10px; -fx-font-style: italic;");
+        hint.setStyle("-fx-font-size: 10px; -fx-font-style: italic; -fx-font-family: Monospaced;");
 
-        // Champ de saisie (masqué par défaut)
+        // Champ de saisie
         inputField.setPromptText("Votre message…");
-        inputField.setMaxWidth(PANEL_WIDTH);
-        inputField.setVisible(false);
-        inputField.setManaged(false);
         inputField.setStyle(
-                "-fx-background-color: #1a1a3e;" +
+                "-fx-background-color: #0f0f26;" +
                 "-fx-text-fill: white;" +
-                "-fx-prompt-text-fill: #666699;" +
-                "-fx-border-color: #4444aa;" +
-                "-fx-border-width: 1;");
+                "-fx-prompt-text-fill: #38386a;" +
+                "-fx-border-color: #5050cc;" +
+                "-fx-border-width: 1;" +
+                "-fx-border-radius: 4;" +
+                "-fx-background-radius: 4;");
         inputField.setOnAction(e -> sendMessage());
+        HBox.setHgrow(inputField, Priority.ALWAYS);
 
-        getChildren().addAll(messagesBox, hint, inputField);
+        Label sendHint = new Label("↵ envoyer · Échap annuler");
+        sendHint.setTextFill(Color.color(1, 1, 1, 0.35));
+        sendHint.setStyle("-fx-font-size: 9px; -fx-font-style: italic;");
+        sendHint.setAlignment(Pos.CENTER_RIGHT);
 
-        // Toujours visible : le hint "ENTRÉE" guide le joueur même sans messages
-        setVisible(true);
+        inputRow.setAlignment(Pos.CENTER_LEFT);
+        inputRow.getChildren().addAll(inputField, sendHint);
+        inputRow.setVisible(false);
+        inputRow.setManaged(false);
+
+        getChildren().addAll(messagesBox, hint, inputRow);
     }
 
     // -----------------------------------------------------------------------
-    // Attacher / détacher (à appeler avant input.attach pour avoir la priorité)
+    // Attacher / détacher
     // -----------------------------------------------------------------------
 
     public void attachToScene(Scene scene) {
@@ -98,7 +106,7 @@ public class ChatOverlay extends VBox implements NetworkObserver {
     private void handleKeyEvent(KeyEvent e) {
         KeyCode code = e.getCode();
         if (!active) {
-            if (code == KeyCode.T) {
+            if (code == KeyBindings.getInstance().getChat()) {
                 activate();
                 e.consume();
             }
@@ -113,7 +121,6 @@ public class ChatOverlay extends VBox implements NetworkObserver {
             } else if (code == kb.getUp()    || code == kb.getDown()  ||
                        code == kb.getLeft()  || code == kb.getRight() ||
                        code == kb.getBomb()) {
-                // Bloquer les touches jeu pendant la saisie
                 e.consume();
             }
         }
@@ -125,27 +132,18 @@ public class ChatOverlay extends VBox implements NetworkObserver {
 
     private void activate() {
         active = true;
-        setVisible(true);
-        setBackground(new Background(new BackgroundFill(
-                Color.color(0, 0, 0, 0.75),
-                new CornerRadii(6),
-                Insets.EMPTY)));
-        inputField.setVisible(true);
-        inputField.setManaged(true);
         hint.setVisible(false);
         hint.setManaged(false);
+        inputRow.setVisible(true);
+        inputRow.setManaged(true);
         inputField.requestFocus();
     }
 
     private void deactivate() {
         active = false;
         inputField.clear();
-        inputField.setVisible(false);
-        inputField.setManaged(false);
-        setBackground(new Background(new BackgroundFill(
-                Color.color(0, 0, 0, 0.55),
-                new CornerRadii(6),
-                Insets.EMPTY)));
+        inputRow.setVisible(false);
+        inputRow.setManaged(false);
         if (messagesBox.getChildren().isEmpty()) {
             hint.setVisible(true);
             hint.setManaged(true);
@@ -160,7 +158,7 @@ public class ChatOverlay extends VBox implements NetworkObserver {
     }
 
     // -----------------------------------------------------------------------
-    // NetworkObserver — appelé sur le thread JavaFX
+    // NetworkObserver
     // -----------------------------------------------------------------------
 
     @Override
@@ -171,15 +169,15 @@ public class ChatOverlay extends VBox implements NetworkObserver {
     }
 
     // -----------------------------------------------------------------------
-    // Ajout d'un message
+    // Ajout d'un message avec disparition automatique
     // -----------------------------------------------------------------------
 
     private void addMessage(String pseudo, String content) {
         Label lbl = new Label("[" + pseudo + "] " + content);
         lbl.setTextFill(Color.WHITE);
         lbl.setWrapText(true);
-        lbl.setMaxWidth(PANEL_WIDTH - 16);
-        lbl.setStyle("-fx-font-family: 'Monospaced'; -fx-font-size: 11px;");
+        lbl.setMaxWidth(MSG_WIDTH);
+        lbl.setStyle("-fx-font-family: Monospaced; -fx-font-size: 11px;");
 
         messagesBox.getChildren().add(lbl);
         if (messagesBox.getChildren().size() > MAX_MESSAGES) {
@@ -188,8 +186,11 @@ public class ChatOverlay extends VBox implements NetworkObserver {
 
         hint.setVisible(false);
         hint.setManaged(false);
-        setVisible(true);
     }
 
     public boolean isActive() { return active; }
+
+    public void refreshHint() {
+        hint.setText(KeyBindings.getInstance().getChat().getName() + " : ouvrir le chat");
+    }
 }
