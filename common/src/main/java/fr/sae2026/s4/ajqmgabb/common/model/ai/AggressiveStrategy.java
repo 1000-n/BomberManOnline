@@ -2,6 +2,10 @@ package fr.sae2026.s4.ajqmgabb.common.model.ai;
 
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * Stratégie agressive : fonce sur l'ennemi le plus proche via BFS (contourne les murs),
  * et pose une bombe dès qu'il est adjacent ou sur la même case.
@@ -27,7 +31,9 @@ public class AggressiveStrategy extends AbstractAIStrategy {
     }
 
     private Action firstFreeDirection(Player self, GameState state) {
-        for (Action a : MOVES) {
+        List<Action> dirs = new ArrayList<>(MOVES);
+        Collections.shuffle(dirs, RNG);
+        for (Action a : dirs) {
             if (canMove(self, a, state)) return a;
         }
         return Action.IDLE;
