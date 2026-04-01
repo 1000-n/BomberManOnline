@@ -23,6 +23,7 @@ public class KeyBindingsController {
     @FXML private Button btnLeft;
     @FXML private Button btnRight;
     @FXML private Button btnBomb;
+    @FXML private Button btnChat;
 
     /** Bouton en cours de reconfiguration, null si aucun. */
     private Button listeningBtn;
@@ -30,7 +31,7 @@ public class KeyBindingsController {
     /** Action associée au bouton en écoute. */
     private Action listeningAction;
 
-    private enum Action { UP, DOWN, LEFT, RIGHT, BOMB }
+    private enum Action { UP, DOWN, LEFT, RIGHT, BOMB, CHAT }
 
     @FXML
     public void initialize() {
@@ -68,6 +69,7 @@ public class KeyBindingsController {
             case LEFT  -> kb.setLeft(key);
             case RIGHT -> kb.setRight(key);
             case BOMB  -> kb.setBomb(key);
+            case CHAT  -> kb.setChat(key);
         }
 
         stopListening();
@@ -84,6 +86,7 @@ public class KeyBindingsController {
     @FXML private void startListenLeft()  { startListening(btnLeft,  Action.LEFT);  }
     @FXML private void startListenRight() { startListening(btnRight, Action.RIGHT); }
     @FXML private void startListenBomb()  { startListening(btnBomb,  Action.BOMB);  }
+    @FXML private void startListenChat()  { startListening(btnChat,  Action.CHAT);  }
 
     @FXML
     private void resetDefaults() {
@@ -137,8 +140,8 @@ public class KeyBindingsController {
         btnLeft.setText(keyName(kb.getLeft()));
         btnRight.setText(keyName(kb.getRight()));
         btnBomb.setText(keyName(kb.getBomb()));
-        // Réinitialise les styles au cas où un bouton était en écoute
-        for (Button b : new Button[]{btnUp, btnDown, btnLeft, btnRight, btnBomb}) {
+        btnChat.setText(keyName(kb.getChat()));
+        for (Button b : new Button[]{btnUp, btnDown, btnLeft, btnRight, btnBomb, btnChat}) {
             b.setStyle("");
         }
     }

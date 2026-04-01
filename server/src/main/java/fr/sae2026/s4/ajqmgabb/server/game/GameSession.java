@@ -99,6 +99,22 @@ public class GameSession extends Thread {
     // API publique (thread-safe) — appelée depuis les ClientHandler threads
     // -----------------------------------------------------------------------
 
+    /**
+     * Tue immédiatement le joueur associé au ClientHandler donné.
+     * Appelé quand un client se déconnecte en cours de partie.
+     */
+    public void killPlayer(ClientHandler handler) {
+        clientById.entrySet().stream()
+                .filter(e -> e.getValue() == handler)
+                .findFirst()
+                .ifPresent(e -> players.stream()
+                        .filter(p -> p.getId() == e.getKey() && p.isAlive())
+                        .findFirst()
+                        .ifPresent(p -> p.setHp(0)));
+    }
+
+
+
     public void enqueueMove(int playerId, Direction dir) {
         inputQueue.offer(new PlayerInput.Move(playerId, dir));
     }
