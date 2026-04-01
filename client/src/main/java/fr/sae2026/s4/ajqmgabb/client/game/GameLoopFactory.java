@@ -20,7 +20,11 @@ import java.util.List;
  */
 public final class GameLoopFactory {
 
-    private static final int MAX_SCREEN_W = 1100;
+    private static final int    MAX_SCREEN_W = 1100;
+    private static final java.util.Random RNG = new java.util.Random();
+
+    private static final List<AIStrategy> ALL_STRATEGIES =
+            List.of(new AggressiveStrategy(), new SurvivalStrategy(), new MixedStrategy());
     private static final int                 MAX_SCREEN_H  = 800;
 
     private GameLoopFactory() {}
@@ -61,7 +65,8 @@ public final class GameLoopFactory {
             AIStrategy strategy = switch (iaType) {
                 case "Kamikaze (Agressive)"  -> new AggressiveStrategy();
                 case "Survivant (Défensive)" -> new SurvivalStrategy();
-                default                      -> new MixedStrategy();
+                case "Stratège (Équilibrée)" -> new MixedStrategy();
+                default                      -> ALL_STRATEGIES.get(RNG.nextInt(ALL_STRATEGIES.size()));
             };
             aiPlayers.add(new AIPlayer(strategy, aiView));
         }
