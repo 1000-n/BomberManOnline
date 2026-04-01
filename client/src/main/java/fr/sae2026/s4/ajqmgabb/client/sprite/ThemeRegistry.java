@@ -26,6 +26,7 @@ public final class ThemeRegistry {
     private ThemeRegistry() {
         register(new DefaultThemePack());
         register(new JacquierThemePack());
+        register(new PorcqThemePack());
     }
 
     public static synchronized ThemeRegistry getInstance() {
