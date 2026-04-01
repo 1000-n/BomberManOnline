@@ -17,5 +17,6 @@ public enum MessageType {
     GAME_STATE,
     GAME_OVER,
     COUNTDOWN,
-    REQUEST_LOBBY_STATE
+    REQUEST_LOBBY_STATE,
+    NUCLEAR_EXPLODE
 }

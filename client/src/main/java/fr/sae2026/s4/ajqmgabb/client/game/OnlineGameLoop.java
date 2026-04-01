@@ -12,6 +12,7 @@ import fr.sae2026.s4.ajqmgabb.client.ui.AudioBar;
 import fr.sae2026.s4.ajqmgabb.client.ui.ChatOverlay;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Direction;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
+import fr.sae2026.s4.ajqmgabb.common.model.entity.PowerUp;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import fr.sae2026.s4.ajqmgabb.common.network.BombPlaceMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.ChatMessage;
@@ -41,6 +42,7 @@ public class OnlineGameLoop extends GameLoop {
     private final List<PlayerView>    playerViews;
     private final List<BombView>      bombs      = new ArrayList<>();
     private final List<ExplosionView> explosions = new ArrayList<>();
+    private final List<PowerUp>       powerUps   = new ArrayList<>();
     private final GameRenderer        renderer;
     private final Canvas              canvas;
     private final InputHandler        input      = new InputHandler();
@@ -83,7 +85,7 @@ public class OnlineGameLoop extends GameLoop {
         // Chat doit être attaché AVANT input pour avoir la priorité sur les touches
         chatOverlay.attachToScene(App.getScene());
         input.attach(App.getScene());
-        gameController = new GameController(localPlayerId, playerViews, bombs, explosions, maze);
+        gameController = new GameController(localPlayerId, playerViews, bombs, explosions, maze, powerUps);
         NetworkManager.getInstance().addObserver(gameController);
         NetworkManager.getInstance().addObserver(chatOverlay);
         NetworkManager.getInstance().addUdpObserver(gameController);
@@ -93,6 +95,7 @@ public class OnlineGameLoop extends GameLoop {
     @Override
     protected void onTick(long now, long nowMs) {
         if (localPlayer != null && localPlayer.isAlive()) {
+            input.setSpeedMode(localPlayer.isSpeedBoosted());
             Direction dir = input.pollMove(now);
             if (dir != null) NetworkManager.getInstance().send(new PlayerMoveMessage(dir));
             if (input.pollBomb(now)) {
@@ -103,7 +106,8 @@ public class OnlineGameLoop extends GameLoop {
         // Avancer la position visuelle de tous les joueurs vers leur cible serveur
         for (PlayerView pv : playerViews) pv.update(nowMs);
         List<Player> allForRender = new ArrayList<>(playerViews);
-        renderer.render(canvas.getGraphicsContext2D(), maze, allForRender, bombs, explosions, nowMs);
+        renderer.render(canvas.getGraphicsContext2D(), maze, allForRender,
+                        bombs, explosions, powerUps, gameController.getNuclearBomb(), nowMs);
     }
 
     @Override

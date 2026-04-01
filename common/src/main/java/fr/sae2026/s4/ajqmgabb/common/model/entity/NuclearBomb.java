@@ -39,6 +39,20 @@ public class NuclearBomb {
         return new NuclearBomb(maze.getWidth() / 2, maze.getHeight() / 2);
     }
 
+    /**
+     * Reconstruit un NuclearBomb côté client depuis un snapshot serveur.
+     * {@code countdownRemainingMs} est recalculé pour que
+     * {@link #getCountdownRemainingMs} retourne la valeur correcte.
+     */
+    public static NuclearBomb fromServerState(int x, int y, boolean activated, long countdownRemainingMs) {
+        NuclearBomb nb = new NuclearBomb(x, y);
+        if (activated) {
+            long clientNow = System.nanoTime() / 1_000_000;
+            nb.activatedAt = clientNow - (COUNTDOWN_MS - countdownRemainingMs);
+        }
+        return nb;
+    }
+
     // -----------------------------------------------------------------------
     // Logique
     // -----------------------------------------------------------------------
