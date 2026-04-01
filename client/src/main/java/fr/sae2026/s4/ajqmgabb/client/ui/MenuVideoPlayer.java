@@ -53,7 +53,8 @@ public class MenuVideoPlayer {
                 });
                 sharedPlayer = p;
             } catch (Exception e) {
-                System.err.println("[Video] Lecture impossible (GStreamer/codec manquant) : " + e.getMessage());
+                // Échec silencieux — GStreamer absent ou incompatible (ex. JavaFX 23 + GStreamer 1.28)
+                // La vidéo de fond est purement décorative, le jeu fonctionne normalement sans elle.
                 return;
             }
         }
