@@ -6,6 +6,9 @@ import fr.sae2026.s4.ajqmgabb.client.model.ExplosionView;
 import fr.sae2026.s4.ajqmgabb.client.model.PlayerView;
 import fr.sae2026.s4.ajqmgabb.client.network.NetworkManager;
 import fr.sae2026.s4.ajqmgabb.client.network.NetworkObserver;
+import fr.sae2026.s4.ajqmgabb.client.network.UdpPositionObserver;
+import fr.sae2026.s4.ajqmgabb.common.network.udp.UdpPositionPacket;
+import fr.sae2026.s4.ajqmgabb.common.model.entity.Bomb;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Explosion;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.CellType;
@@ -31,7 +34,7 @@ import java.util.stream.Collectors;
  * La logique de jeu (collision, détonation) reste 100% côté serveur.
  * Ce contrôleur ne fait que refléter l'état serveur pour le rendu.
  */
-public class GameController implements NetworkObserver {
+public class GameController implements NetworkObserver, UdpPositionObserver {
 
     private final int localPlayerId;
 
@@ -95,8 +98,7 @@ public class GameController implements NetworkObserver {
         // Reconstruire la liste des bombes depuis le snapshot (le serveur fait autorité)
         bombs.clear();
         for (GameStateMessage.BombState bs : gs.getBombs()) {
-            // placedAt reconstitué depuis le fuse restant (DEFAULT_FUSE_MS = 3 000 ms)
-            long placedAt = nowMs - (3_000L - Math.min(3_000L, bs.fuseRemainingMs()));
+            long placedAt = nowMs - (Bomb.DEFAULT_FUSE_MS - Math.min(Bomb.DEFAULT_FUSE_MS, bs.fuseRemainingMs()));
             BombView bv = new BombView(bs.x(), bs.y(), dummyOwner, 2, placedAt, bs.id() % 8);
             bombs.add(bv);
         }
@@ -125,5 +127,18 @@ public class GameController implements NetworkObserver {
         NetworkManager.getInstance().removeObserver(this);
         boolean isWinner = gom.getWinnerId() == localPlayerId;
         App.showGameOver(gom.getWinnerPseudo(), isWinner, true);
+    }
+
+    // -----------------------------------------------------------------------
+    // UdpPositionObserver — positions reçues via UDP (fraîcheur > fiabilité)
+    // -----------------------------------------------------------------------
+
+    @Override
+    public void onUdpPositions(long frameNumber, UdpPositionPacket.PlayerPos[] positions) {
+        for (UdpPositionPacket.PlayerPos pos : positions) {
+            PlayerView pv = playerById.get(pos.id());
+            if (pv != null) pv.setPosition(pos.x(), pos.y());
+            // setPosition est overridé dans PlayerView avec la logique de threshold
+        }
     }
 }

@@ -1,6 +1,9 @@
 package fr.sae2026.s4.ajqmgabb.client.controllers;
 
 import fr.sae2026.s4.ajqmgabb.client.App;
+import fr.sae2026.s4.ajqmgabb.client.network.NetworkManager;
+import fr.sae2026.s4.ajqmgabb.common.network.LeaveLobbyMessage;
+import fr.sae2026.s4.ajqmgabb.common.utils.logger.Logger;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -57,13 +60,22 @@ public class GameOverController {
     // -----------------------------------------------------------------------
 
     @FXML
-    private void rejoinLobby() throws IOException {
-        App.setRoot("WaitingRoom");
+    private void rejoinLobby() {
+        try {
+            App.setRoot("WaitingRoom");
+        } catch (IOException e) {
+            Logger.getInstance().error("Impossible de naviguer vers WaitingRoom : " + e.getMessage());
+        }
     }
 
     @FXML
-    private void goToLobbyList() throws IOException {
-        App.setRoot("LobbyList");
+    private void goToLobbyList() {
+        try {
+            NetworkManager.getInstance().send(new LeaveLobbyMessage());
+            App.setRoot("LobbyList");
+        } catch (IOException e) {
+            Logger.getInstance().error("Impossible de naviguer vers LobbyList : " + e.getMessage());
+        }
     }
 
 
