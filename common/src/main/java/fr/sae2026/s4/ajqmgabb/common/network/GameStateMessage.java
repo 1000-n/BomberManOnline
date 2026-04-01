@@ -10,7 +10,7 @@ import java.io.IOException;
  */
 public class GameStateMessage extends Message {
 
-    public record PlayerState(int id, int x, int y, int hp, boolean alive) {}
+    public record PlayerState(int id, int x, int y, int hp, boolean alive, int availableBombs) {}
     public record BombState(int id, int x, int y, long fuseRemainingMs) {}
 
     private final PlayerState[] players;
@@ -36,6 +36,7 @@ public class GameStateMessage extends Message {
             out.writeInt(p.y());
             out.writeInt(p.hp());
             out.writeBoolean(p.alive());
+            out.writeInt(p.availableBombs());
         }
         out.writeInt(bombs.length);
         for (BombState b : bombs) {
@@ -51,7 +52,7 @@ public class GameStateMessage extends Message {
         PlayerState[] players = new PlayerState[pCount];
         for (int i = 0; i < pCount; i++) {
             players[i] = new PlayerState(
-                in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readBoolean()
+                in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readBoolean(), in.readInt()
             );
         }
         int bCount = in.readInt();

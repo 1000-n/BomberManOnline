@@ -12,6 +12,7 @@ import fr.sae2026.s4.ajqmgabb.common.model.maze.CellType;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import fr.sae2026.s4.ajqmgabb.common.network.*;
 
+import fr.sae2026.s4.ajqmgabb.client.audio.AudioManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -87,6 +88,7 @@ public class GameController implements NetworkObserver {
             PlayerView pv = playerById.get(ps.id());
             if (pv != null) {
                 pv.syncFromServer(ps.x(), ps.y(), ps.hp());
+                pv.setAvailableBombs(ps.availableBombs());
             }
         }
 

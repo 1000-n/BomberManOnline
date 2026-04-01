@@ -3,54 +3,54 @@ package fr.sae2026.s4.ajqmgabb.common.model.ai;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 
 /**
- * Stratégie mixte : se comporte comme SurvivalStrategy par défaut,
- * mais bascule en AggressiveStrategy dès qu'un ennemi entre dans le
- * rayon d'agression (aggressiveThreshold cases de distance Manhattan).
+ * Stratégie mixte : bascule entre deux stratégies selon la distance à l'ennemi.
+ * La fuite des bombes est gérée par handleDanger (hérité).
  *
- * Priorité absolue : fuir une bombe, même si un ennemi est proche.
+ * Amélioration clé : avant tout placement de bombe délégué à la stratégie
+ * "proche", vérifie qu'une route d'échappement existe. Si ce n'est pas le cas,
+ * se rapproche de l'ennemi plutôt que de se suicider dans un couloir étroit.
  */
-public class MixedStrategy  extends AbstractAIStrategy {
+public class MixedStrategy extends AbstractAIStrategy {
 
-    private static final int DEFAULT_THRESHOLD = 4;
-    private static final int BOMB_DANGER_RADIUS = 3;
+    private static final int DEFAULT_THRESHOLD = 5;
 
-    private final int aggressiveThreshold;
-    private final AggressiveStrategy aggressive = new AggressiveStrategy();
-    private final SurvivalStrategy   survival   = new SurvivalStrategy();
+    private final AIStrategy whenClose;
+    private final AIStrategy whenSafe;
+    private final int        threshold;
 
-    public MixedStrategy() { this.aggressiveThreshold = DEFAULT_THRESHOLD; }
-    public MixedStrategy(int aggressiveThreshold) {
-        this.aggressiveThreshold = aggressiveThreshold;
+    /** Comportement par défaut : agresse si ennemi à ≤ 5 cases, survie sinon. */
+    public MixedStrategy() {
+        this(new AggressiveStrategy(), new SurvivalStrategy(), DEFAULT_THRESHOLD);
+    }
+
+    /** Personnalise la stratégie "proche" et le seuil ; conserve SurvivalStrategy en mode calme. */
+    public MixedStrategy(AIStrategy whenClose, int threshold) {
+        this(whenClose, new SurvivalStrategy(), threshold);
+    }
+
+    /** Contrôle total sur les deux stratégies et le seuil de déclenchement. */
+    public MixedStrategy(AIStrategy whenClose, AIStrategy whenSafe, int threshold) {
+        this.whenClose = whenClose;
+        this.whenSafe  = whenSafe;
+        this.threshold = threshold;
     }
 
     @Override
-    public Action computeAction(Player self, GameState state) {
-        // 1. Danger bombe → survie absolue
-        if (isInDanger(self, state))
-            return survival.computeAction(self, state);
+    protected Action handleNormal(Player self, GameState state) {
+        Player nearest = nearest(self, state.getEnemies(self));
+        if (nearest == null) return Action.IDLE;
 
-        // 2. Ennemi proche → agression
-        Player nearest = nearestEnemy(self, state);
-        if (nearest != null && manhattan(self, nearest) <= aggressiveThreshold)
-            return aggressive.computeAction(self, state);
-
-        // 3. Sinon → survie passive (s'éloigne)
-        return survival.computeAction(self, state);
-    }
-
-    private boolean isInDanger(Player self, GameState state) {
-        for (int[] bomb : state.getActiveBombs()) {
-            int dist = Math.abs(self.getX() - bomb[0]) + Math.abs(self.getY() - bomb[1]);
-            int radius = bomb.length > 2 ? bomb[2] : BOMB_DANGER_RADIUS;
-            if (dist <= radius) return true;
+        if (manhattan(self, nearest) <= threshold) {
+            Action action = whenClose.computeAction(self, state);
+            // Si la stratégie veut poser une bombe, vérifier qu'on peut s'échapper
+            if (action == Action.PLACE_BOMB && !canEscapeOwnBomb(self, state)) {
+                // Pas d'échappatoire ici → se repositionner vers l'ennemi
+                // (on cherche une case adjacente à lui depuis laquelle on pourra fuir)
+                return bfsToward(self, nearest.getX(), nearest.getY(), state);
+            }
+            return action;
         }
-        return false;
-    }
 
-    private Player nearestEnemy(Player self, GameState state) {
-        return state.getEnemies(self).stream()
-                .min((a, b) -> manhattan(self, a) - manhattan(self, b))
-                .orElse(null);
+        return whenSafe.computeAction(self, state);
     }
-
 }

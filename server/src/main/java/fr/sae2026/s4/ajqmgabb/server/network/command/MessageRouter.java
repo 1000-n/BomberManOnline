@@ -26,7 +26,8 @@ public class MessageRouter {
         commands.put(MessageType.CHAT_MESSAGE,  new ChatCommand());
         commands.put(MessageType.PLAYER_MOVE,   new PlayerMoveCommand());
         commands.put(MessageType.BOMB_PLACE,    new BombPlaceCommand());
-        commands.put(MessageType.GAME_INIT_ACK, new GameInitAckCommand());
+        commands.put(MessageType.GAME_INIT_ACK,        new GameInitAckCommand());
+        commands.put(MessageType.REQUEST_LOBBY_STATE,  new RequestLobbyStateCommand());
     }
 
     public static MessageRouter getInstance() { return INSTANCE; }

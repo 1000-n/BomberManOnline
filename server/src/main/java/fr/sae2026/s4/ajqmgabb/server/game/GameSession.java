@@ -130,11 +130,12 @@ public class GameSession extends Thread {
         while ((input = inputQueue.poll()) != null) {
             Player p = findPlayer(input.playerId());
             if (p == null || !p.isAlive()) continue;
-            if (input instanceof PlayerInput.Move m) {
-                p.move(m.direction(), maze, activeBombs);
-            } else if (input instanceof PlayerInput.PlaceBomb) {
-                Bomb bomb = p.placeBomb(nowMs);
-                if (bomb != null) activeBombs.add(bomb);
+            switch (input) {
+                case PlayerInput.Move m -> p.move(m.direction(), maze, activeBombs, players);
+                case PlayerInput.PlaceBomb ignored -> {
+                    Bomb bomb = p.placeBomb(nowMs);
+                    if (bomb != null) activeBombs.add(bomb);
+                }
             }
         }
     }
@@ -203,6 +204,12 @@ public class GameSession extends Thread {
         String pseudo = winner != null ? clientPseudo(winner.getId()) : "Match nul";
         lobby.broadcast(new GameOverMessage(id, pseudo));
         Logger.getInstance().info("Vainqueur : " + pseudo);
+
+        // Remet le salon en WAITING et notifie les membres + tous les clients hors-lobby
+        lobby.resetAfterGame();
+        if (!clientById.isEmpty()) {
+            clientById.values().iterator().next().getServer().broadcastLobbyList();
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -214,7 +221,7 @@ public class GameSession extends Thread {
         for (int i = 0; i < players.size(); i++) {
             Player p = players.get(i);
             pArr[i] = new GameStateMessage.PlayerState(
-                    p.getId(), p.getX(), p.getY(), p.getHp(), p.isAlive());
+                    p.getId(), p.getX(), p.getY(), p.getHp(), p.isAlive(), p.getAvailableBombs());
         }
         GameStateMessage.BombState[] bArr = new GameStateMessage.BombState[activeBombs.size()];
         for (int i = 0; i < activeBombs.size(); i++) {

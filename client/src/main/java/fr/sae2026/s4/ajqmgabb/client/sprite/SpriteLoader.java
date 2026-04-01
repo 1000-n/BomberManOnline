@@ -25,21 +25,36 @@ public class SpriteLoader {
     private final Map<String, Image> cache = new HashMap<>();
 
     private Image load(String relative) {
-        return cache.computeIfAbsent(relative, r -> {
-            // 1. Classpath (build Maven)
-            var url = getClass().getResource(CP_BASE + r);
-            if (url != null) return new Image(url.toExternalForm());
+        if (cache.containsKey(relative)) return cache.get(relative);
 
-            // 2. Filesystem — workdir = client/
-            File f = new File("../sprites/output/" + r);
-            if (f.exists()) return new Image(f.toURI().toString());
+        // 1. Classpath (build Maven)
+        var url = getClass().getResource(CP_BASE + relative);
+        if (url != null) {
+            Image img = new Image(url.toExternalForm());
+            cache.put(relative, img);
+            return img;
+        }
 
-            // 3. Filesystem — workdir = racine projet
-            f = new File("sprites/output/" + r);
-            if (f.exists()) return new Image(f.toURI().toString());
+        // 2. Filesystem — workdir = client/
+        File f = new File("../sprites/output/" + relative);
+        if (f.exists()) {
+            Image img = new Image(f.toURI().toString());
+            cache.put(relative, img);
+            return img;
+        }
 
-            throw new RuntimeException("Sprite introuvable : " + relative);
-        });
+        // 3. Filesystem — workdir = racine projet
+        f = new File("sprites/output/" + relative);
+        if (f.exists()) {
+            Image img = new Image(f.toURI().toString());
+            cache.put(relative, img);
+            return img;
+        }
+
+        // Sprite manquant : on met null en cache pour ne pas retenter à chaque frame
+        System.err.println("[SpriteLoader] Sprite introuvable : " + relative);
+        cache.put(relative, null);
+        return null;
     }
 
     // --- Personnages ---
@@ -63,11 +78,20 @@ public class SpriteLoader {
         return load("characters/" + charId + "/R_0.png");
     }
 
-    // --- Bombes : B_0 … B_19 (20 frames) ---
+    // --- Bombes : B2_0 … B2_27 (28 frames) ---
 
     public Image getBomb(int frame) {
-        return load("bomb/B_" + frame + ".png");
+        return load("bomb/B2_" + frame + ".png");
     }
+
+    // --- HUD vie ---
+
+    public Image getHeartFull()  { return load("life/heart_full.png"); }
+    public Image getHeartEmpty() { return load("life/heart_empty.png"); }
+
+    // --- Écran victoire ---
+
+    public Image getWinImage() { return load("win.gif"); }
 
     // --- Explosions : explosion_{variant}_{frame}, 8 variants × 14 frames ---
 
@@ -78,12 +102,12 @@ public class SpriteLoader {
     // --- Sol : ground_01 … ground_06 ---
 
     public Image getGround(int variant) {
-        return load("ground/ground_06.png");
+        return load("ground/ground_05.png");
     }
 
     // --- Murs : block_01 … block_08 ---
 
     public Image getWall(int variant) {
-        return load("walls/block_04.png");
+        return load(String.format("walls/block_%02d.png", variant));
     }
 }

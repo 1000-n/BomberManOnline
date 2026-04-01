@@ -102,6 +102,18 @@ public class Lobby {
         broadcast(buildUpdateMessage());
     }
 
+    /**
+     * Remet le salon à l'état WAITING après la fin d'une partie.
+     * Vide les sets ready/acked, supprime la session et notifie les membres.
+     */
+    public synchronized void resetAfterGame() {
+        readyPlayers.clear();
+        ackedPlayers.clear();
+        gameSession = null;
+        state = LobbyState.WAITING;
+        broadcast(buildUpdateMessage());
+    }
+
     /** @return true si tous les ACK sont reçus */
     public synchronized boolean recordAck(ClientHandler player) {
         ackedPlayers.add(player);

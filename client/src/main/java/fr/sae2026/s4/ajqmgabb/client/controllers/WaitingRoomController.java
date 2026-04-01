@@ -11,6 +11,7 @@ import fr.sae2026.s4.ajqmgabb.common.network.LeaveLobbyMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.LobbyUpdateMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.Message;
 import fr.sae2026.s4.ajqmgabb.common.network.PlayerReadyMessage;
+import fr.sae2026.s4.ajqmgabb.common.network.RequestLobbyStateMessage;
 
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -42,13 +43,16 @@ public class WaitingRoomController implements NetworkObserver {
         arenaTitle.setText("Salon d'attente");
         playerListView.getItems().clear();
         chatArea.clear();
-        if (countdownLabel != null) {
-            countdownLabel.setText("");
-        }
+        if (countdownLabel != null) countdownLabel.setText("");
+        isReady = false;
+        readyButton.setStyle("");
         NetworkManager.getInstance().addObserver(this);
         if (initialData != null) {
             updateLobbyUI(initialData);
             initialData = null;
+        } else {
+            // Retour depuis une partie : demande l'état courant au serveur
+            NetworkManager.getInstance().send(new RequestLobbyStateMessage());
         }
     }
     private void updateLobbyUI(LobbyUpdateMessage msgInfo) {

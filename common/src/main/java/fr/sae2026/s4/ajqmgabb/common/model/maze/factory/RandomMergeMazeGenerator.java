@@ -1,4 +1,4 @@
-package fr.sae2026.s4.ajqmgabb.common.model.factory;
+package fr.sae2026.s4.ajqmgabb.common.model.maze.factory;
 
 import fr.sae2026.s4.ajqmgabb.common.model.maze.CellType;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
@@ -18,12 +18,12 @@ import java.util.Random;
  *    on abat le mur et on fusionne les régions (UnionFind).
  *  - Produit des labyrinthes plus "ouverts" avec beaucoup de petites branches.
  */
-public class RandomMergeMazeFactory implements MazeFactory {
+public class RandomMergeMazeGenerator implements MazeGenerator {
 
     private final Random random;
 
-    public RandomMergeMazeFactory() { this.random = new Random(); }
-    public RandomMergeMazeFactory(long seed) { this.random = new Random(seed); }
+    public RandomMergeMazeGenerator() { this.random = new Random(); }
+    public RandomMergeMazeGenerator(long seed) { this.random = new Random(seed); }
 
     @Override
     public Maze create(int width, int height, int playerCount) {

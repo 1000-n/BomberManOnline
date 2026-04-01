@@ -16,5 +16,6 @@ public enum MessageType {
     PLAYER_DEATH,
     GAME_STATE,
     GAME_OVER,
-    COUNTDOWN
+    COUNTDOWN,
+    REQUEST_LOBBY_STATE
 }

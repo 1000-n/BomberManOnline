@@ -46,7 +46,8 @@ public abstract class Message {
             case PLAYER_DEATH  -> PlayerDeathMessage.read(in);
             case GAME_STATE    -> GameStateMessage.read(in);
             case GAME_OVER     -> GameOverMessage.read(in);
-            case COUNTDOWN     -> CountdownMessage.read(in);
+            case COUNTDOWN            -> CountdownMessage.read(in);
+            case REQUEST_LOBBY_STATE  -> RequestLobbyStateMessage.read(in);
         };
     }
 }

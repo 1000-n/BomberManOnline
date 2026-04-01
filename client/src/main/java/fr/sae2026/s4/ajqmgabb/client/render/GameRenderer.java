@@ -12,7 +12,6 @@ import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
-import javafx.scene.text.Font;
 
 import java.util.List;
 
@@ -34,11 +33,15 @@ import java.util.List;
 public class GameRenderer {
 
     private static final int HUD_HEIGHT = 54;
+    private static final int ICON     = 32; // taille des icônes HUD
+    private static final int ICON_GAP =  4; // espace entre icônes
 
     private final SpriteLoader sprites;
     private final int mazeW;
     private final int mazeH;
     private final int tileSize;
+    private boolean won         = false;
+    private int     localPlayerId = -1; // -1 = utiliser index 0 (mode hors ligne)
 
     /** Variants stables par case — calculés une seule fois à la construction. */
     private final int[][] groundVariant;
@@ -80,7 +83,8 @@ public class GameRenderer {
         drawExplosions(gc, explosions, nowMs);
         drawBombs(gc, bombs, nowMs);
         drawPlayers(gc, players, nowMs);
-        drawHud(gc, players);
+        drawOverlay(gc, players);
+        if (won) drawWinOverlay(gc);
     }
 
     // -----------------------------------------------------------------------
@@ -98,12 +102,12 @@ public class GameRenderer {
                     }
                     case WALL -> {
                         drawSprite(gc, sprites.getGround(groundVariant[x][y]), px, py);
-                        drawSprite(gc, sprites.getWall(wallVariant[x][y]), px, py);
+                        boolean isBorder = x == 0 || x == mazeW - 1 || y == 0 || y == mazeH - 1;
+                        drawSprite(gc, sprites.getWall(isBorder ? 4 : 8), px, py);
                     }
                     case DESTRUCTIBLE_WALL -> {
                         drawSprite(gc, sprites.getGround(groundVariant[x][y]), px, py);
-                        // Mur cassable : block_05 réservé à ça (légèrement différent)
-                        drawSprite(gc, sprites.getWall(5), px, py);
+                        drawSprite(gc, sprites.getWall(3), px, py);
                     }
                 }
             }
@@ -154,20 +158,23 @@ public class GameRenderer {
                 double vx = pv.getVisualX(tileSize);
                 double vy = pv.getVisualY(tileSize);
                 if (!p.isAlive()) {
-                    drawSprite(gc, sprites.getCharacterDeath(pv.getCharId(), pv.getDeathFrame(nowMs)), vx, vy);
+                    Image death = sprites.getCharacterDeath(pv.getCharId(), pv.getDeathFrame(nowMs));
+                    if (death != null) drawSprite(gc, death, vx, vy);
+                    else              drawDeathCross(gc, vx, vy);
                     continue;
                 }
                 Image img = pv.isWalking()
                     ? sprites.getCharacterWalking(pv.getCharId(), pv.getLastDir(), pv.getSpriteFrame())
                     : sprites.getCharacterWalking(pv.getCharId(), pv.getLastDir(), 0);
-                drawSprite(gc, img, vx, vy);
+                if (img != null) drawSprite(gc, img, vx, vy);
             } else {
                 // Fallback si Player brut (mode test sans View)
                 if (!p.isAlive()) {
                     drawDeathCross(gc, p.getX() * tileSize, p.getY() * tileSize);
                     continue;
                 }
-                drawSprite(gc, sprites.getCharacterIdle(0), p.getX() * tileSize, p.getY() * tileSize);
+                Image img = sprites.getCharacterIdle(0);
+                if (img != null) drawSprite(gc, img, p.getX() * tileSize, p.getY() * tileSize);
             }
         }
     }
@@ -185,26 +192,56 @@ public class GameRenderer {
     // HUD
     // -----------------------------------------------------------------------
 
-    private void drawHud(GraphicsContext gc, List<? extends Player> players) {
-        int hudY = mazeH * tileSize;
-        gc.setFill(Color.web("#1a1a2e"));
-        gc.fillRect(0, hudY, canvasWidth(), HUD_HEIGHT);
+    public void setWon(boolean won)           { this.won = won; }
+    public void setLocalPlayerId(int playerId) { this.localPlayerId = playerId; }
 
-        gc.setFont(Font.font("Monospaced", 15));
-        int col = 10;
-        for (Player p : players) {
-            String hp    = "PV " + p.getHp() + "/" + p.getMaxHp();
-            String bombs = "B " + p.getAvailableBombs() + "/" + p.getMaxBombs();
-            String label = "#" + p.getId() + "  " + hp + "  " + bombs;
-            gc.setFill(p.isAlive() ? Color.WHITE : Color.GRAY);
-            gc.fillText(label, col, hudY + 32);
-            col += 220;
+    /** Overlay victoire : assombrit légèrement et centre win.gif par-dessus tout. */
+    private void drawWinOverlay(GraphicsContext gc) {
+        gc.setFill(Color.rgb(0, 0, 0, 0.35));
+        gc.fillRect(0, 0, canvasWidth(), canvasHeight());
+        Image img = sprites.getWinImage();
+        double x = (canvasWidth()  - img.getWidth())  / 2.0;
+        double y = (canvasHeight() - img.getHeight()) / 2.0;
+        gc.drawImage(img, x, y);
+    }
+
+    /** Overlay dessiné par-dessus le jeu : cœurs en haut à gauche, bombes en haut à droite. */
+    private void drawOverlay(GraphicsContext gc, List<? extends Player> players) {
+        if (players.isEmpty()) return;
+        Player p = null;
+        if (localPlayerId >= 0) {
+            for (Player pl : players) {
+                if (pl.getId() == localPlayerId) { p = pl; break; }
+            }
+        }
+        if (p == null) p = players.get(0);
+
+        int pad = 6; // padding interne de la pastille
+        int top = 8; // marge depuis le bord du canvas
+
+        // --- Cœurs (haut gauche) ---
+        int heartsW = p.getMaxHp() * (ICON + ICON_GAP) - ICON_GAP;
+        gc.setFill(Color.rgb(0, 0, 0, 0.55));
+        gc.fillRoundRect(top - pad, top - pad, heartsW + pad * 2, ICON + pad * 2, 10, 10);
+        int x = top;
+        for (int i = 0; i < p.getMaxHp(); i++) {
+            Image heart = i < p.getHp() ? sprites.getHeartFull() : sprites.getHeartEmpty();
+            gc.drawImage(heart, x, top, ICON, ICON);
+            x += ICON + ICON_GAP;
         }
 
-        // Aide contrôles
-        gc.setFill(Color.web("#888888"));
-        gc.setFont(Font.font("Monospaced", 11));
-        gc.fillText("Flèches : déplacer   Espace : bombe", 10, hudY + 48);
+        // --- Bombes disponibles (haut droite) ---
+        int available = p.getAvailableBombs();
+        if (available > 0) {
+            int bombsW = available * (ICON + ICON_GAP) - ICON_GAP;
+            int bx     = canvasWidth() - top - bombsW;
+            gc.setFill(Color.rgb(0, 0, 0, 0.55));
+            gc.fillRoundRect(bx - pad, top - pad, bombsW + pad * 2, ICON + pad * 2, 10, 10);
+            for (int i = 0; i < available; i++) {
+                gc.drawImage(sprites.getBomb(0), bx, top, ICON, ICON);
+                bx += ICON + ICON_GAP;
+            }
+        }
     }
 
     // -----------------------------------------------------------------------

@@ -2,7 +2,227 @@ package fr.sae2026.s4.ajqmgabb.common.model.ai;
 
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 
+import java.util.ArrayDeque;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Queue;
+import java.util.function.LongPredicate;
+
 public abstract class AbstractAIStrategy implements AIStrategy {
+
+    protected static final List<Action> MOVES = List.of(
+            Action.MOVE_UP, Action.MOVE_DOWN, Action.MOVE_LEFT, Action.MOVE_RIGHT);
+
+    // -----------------------------------------------------------------------
+    // Template Method — impose la structure commune à toutes les stratégies
+    // -----------------------------------------------------------------------
+
+    @Override
+    public final Action computeAction(Player self, GameState state) {
+        if (isInDanger(self, state)) return handleDanger(self, state);
+        return handleNormal(self, state);
+    }
+
+    /** Appelé quand une bombe menace le joueur. Par défaut : BFS vers la case sûre la plus proche. */
+    protected Action handleDanger(Player self, GameState state) {
+        return fleeBombs(self, state);
+    }
+
+    /** Appelé quand la situation est calme. */
+    protected abstract Action handleNormal(Player self, GameState state);
+
+    // -----------------------------------------------------------------------
+    // BFS — deux primitives réutilisées partout
+    // -----------------------------------------------------------------------
+
+    /** Prédicat de franchissabilité — utilisé comme lambda dans les appels BFS. */
+    @FunctionalInterface
+    protected interface Passable { boolean test(int x, int y); }
+
+    /**
+     * BFS depuis la position de {@code self}.
+     * Retourne la première action vers la plus proche cellule satisfaisant
+     * {@code goal} (ordre BFS = distance croissante). Retourne IDLE si introuvable.
+     * La cellule de départ elle-même ne peut pas être la cible.
+     */
+    protected Action bfsFind(Player self, Passable passable, LongPredicate goal) {
+        int sx = self.getX(), sy = self.getY();
+        Map<Long, Action> firstAction = new HashMap<>();
+        Queue<long[]> queue = new ArrayDeque<>();
+        long startKey = encode(sx, sy);
+        firstAction.put(startKey, Action.IDLE);
+        queue.add(new long[]{sx, sy});
+
+        while (!queue.isEmpty()) {
+            long[] cur = queue.poll();
+            int cx = (int) cur[0], cy = (int) cur[1];
+            long curKey = encode(cx, cy);
+
+            if (curKey != startKey && goal.test(curKey)) {
+                return firstAction.get(curKey);
+            }
+
+            Action inherited = firstAction.get(curKey);
+            for (Action dir : MOVES) {
+                int[] d = delta(dir);
+                int nx = cx + d[0];
+                int ny = cy + d[1];
+                long key = encode(nx, ny);
+                if (!firstAction.containsKey(key) && passable.test(nx, ny)) {
+                    firstAction.put(key, cx == sx && cy == sy ? dir : inherited);
+                    queue.add(new long[]{nx, ny});
+                }
+            }
+        }
+        return Action.IDLE;
+    }
+
+    /**
+     * BFS complet depuis la position de {@code self}.
+     * Retourne toutes les cellules atteignables avec la première action pour y parvenir.
+     * La cellule de départ est incluse avec la valeur sentinelle {@code IDLE}.
+     */
+    protected Map<Long, Action> bfsMap(Player self, Passable passable) {
+        int sx = self.getX(), sy = self.getY();
+        Map<Long, Action> firstAction = new HashMap<>();
+        Queue<long[]> queue = new ArrayDeque<>();
+        firstAction.put(encode(sx, sy), Action.IDLE);
+        queue.add(new long[]{sx, sy});
+
+        while (!queue.isEmpty()) {
+            long[] cur = queue.poll();
+            int cx = (int) cur[0], cy = (int) cur[1];
+            Action inherited = firstAction.get(encode(cx, cy));
+            for (Action dir : MOVES) {
+                int[] d = delta(dir);
+                int nx = cx + d[0];
+                int ny = cy + d[1];
+                long key = encode(nx, ny);
+                if (!firstAction.containsKey(key) && passable.test(nx, ny)) {
+                    firstAction.put(key, cx == sx && cy == sy ? dir : inherited);
+                    queue.add(new long[]{nx, ny});
+                }
+            }
+        }
+        return firstAction;
+    }
+
+    // -----------------------------------------------------------------------
+    // Déplacement — utilisent BFS
+    // -----------------------------------------------------------------------
+
+    /**
+     * Première action vers (toX, toY) via BFS.
+     * Cases intermédiaires : collision joueur respectée.
+     * Case cible : collision ignorée (pour pouvoir rejoindre un ennemi).
+     */
+    protected Action bfsToward(Player self, int toX, int toY, GameState state) {
+        if (self.getX() == toX && self.getY() == toY) return Action.IDLE;
+        long targetKey = encode(toX, toY);
+        return bfsFind(self,
+                (x, y) -> (x == toX && y == toY) ? state.isPassable(x, y) : state.isPassable(x, y, self),
+                key -> key == targetKey);
+    }
+
+    /** Première action vers la case sûre la plus proche (BFS, respecte collisions). */
+    protected Action fleeBombs(Player self, GameState state) {
+        return bfsFind(self,
+                (x, y) -> state.isPassable(x, y, self),
+                key -> !isCellInDanger(decodeX(key), decodeY(key), state));
+    }
+
+    /**
+     * Première action vers la cellule <em>la plus éloignée</em> de {@code enemy}
+     * parmi toutes les cellules atteignables (BFS complet + maximum).
+     * Bien meilleur que le greedy 1-pas dans les labyrinthes en couloirs.
+     */
+    protected Action moveAwayFrom(Player self, Player enemy, GameState state) {
+        Map<Long, Action> map = bfsMap(self, (x, y) -> state.isPassable(x, y, self));
+        Action best = Action.IDLE;
+        int bestDist = Integer.MIN_VALUE;
+        for (Map.Entry<Long, Action> entry : map.entrySet()) {
+            if (entry.getValue() == Action.IDLE) continue; // cellule de départ
+            int cx = decodeX(entry.getKey());
+            int cy = decodeY(entry.getKey());
+            int dist = Math.abs(cx - enemy.getX()) + Math.abs(cy - enemy.getY());
+            if (dist > bestDist) { bestDist = dist; best = entry.getValue(); }
+        }
+        return best;
+    }
+
+    // -----------------------------------------------------------------------
+    // Primitives partagées
+    // -----------------------------------------------------------------------
+
+    protected boolean isInDanger(Player self, GameState state) {
+        return isCellInDanger(self.getX(), self.getY(), state);
+    }
+
+    protected boolean isCellInDanger(int x, int y, GameState state) {
+        for (GameState.BombInfo bomb : state.getActiveBombs()) {
+            int dist = Math.abs(x - bomb.x()) + Math.abs(y - bomb.y());
+            if (dist <= bomb.range()) return true;
+        }
+        return false;
+    }
+
+    protected Player nearest(Player self, List<Player> enemies) {
+        return enemies.stream()
+                .min(Comparator.comparingInt(e -> manhattan(self, e)))
+                .orElse(null);
+    }
+
+    protected boolean canMove(Player self, Action action, GameState state) {
+        int[] d = delta(action);
+        return state.isPassable(self.getX() + d[0], self.getY() + d[1], self);
+    }
+
+    /**
+     * Vérifie si {@code enemy} est en ligne de mire directe de {@code self} :
+     * même ligne ou colonne, aucun mur entre eux, distance ≤ portée de bombe.
+     */
+    protected boolean hasLineOfSight(Player self, Player enemy, GameState state) {
+        if (self.getY() == enemy.getY()) {
+            int dist = Math.abs(self.getX() - enemy.getX());
+            if (dist > self.getBombRange()) return false;
+            int minX = Math.min(self.getX(), enemy.getX());
+            int maxX = Math.max(self.getX(), enemy.getX());
+            for (int x = minX + 1; x < maxX; x++) {
+                if (!state.isPassable(x, self.getY())) return false;
+            }
+            return true;
+        }
+        if (self.getX() == enemy.getX()) {
+            int dist = Math.abs(self.getY() - enemy.getY());
+            if (dist > self.getBombRange()) return false;
+            int minY = Math.min(self.getY(), enemy.getY());
+            int maxY = Math.max(self.getY(), enemy.getY());
+            for (int y = minY + 1; y < maxY; y++) {
+                if (!state.isPassable(self.getX(), y)) return false;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Vérifie s'il existe une case accessible depuis {@code self} hors de portée
+     * d'une bombe posée à sa position actuelle. À appeler avant de poser une bombe.
+     */
+    protected boolean canEscapeOwnBomb(Player self, GameState state) {
+        int sx = self.getX(), sy = self.getY();
+        int range = self.getBombRange();
+        return bfsFind(self,
+                (x, y) -> state.isPassable(x, y, self),
+                key -> Math.abs(decodeX(key) - sx) + Math.abs(decodeY(key) - sy) > range
+        ) != Action.IDLE;
+    }
+
+    // -----------------------------------------------------------------------
+    // Utilitaires de base
+    // -----------------------------------------------------------------------
 
     protected int manhattan(Player a, Player b) {
         return Math.abs(a.getX() - b.getX()) + Math.abs(a.getY() - b.getY());
@@ -17,4 +237,11 @@ public abstract class AbstractAIStrategy implements AIStrategy {
             default         -> new int[]{0,  0};
         };
     }
+
+    protected static long encode(int x, int y) {
+        return ((long) x << 32) | (y & 0xFFFFFFFFL);
+    }
+
+    private static int decodeX(long key) { return (int)(key >> 32); }
+    private static int decodeY(long key) { return (int) key; }
 }
