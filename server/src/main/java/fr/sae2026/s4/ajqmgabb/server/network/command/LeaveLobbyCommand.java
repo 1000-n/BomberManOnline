@@ -38,11 +38,7 @@ public class LeaveLobbyCommand implements MessageCommand {
 
         sender.setLobbyId(null);
 
-        // Renvoyer la liste des salons au client qui vient de partir
-        sender.send(new LobbyListMessage(
-                manager.getLobbies().stream()
-                        .map(l -> new LobbyListMessage.LobbyEntry(
-                                l.getId(), l.getName(), l.getPlayerCount(), l.getMaxPlayers()))
-                        .collect(Collectors.toList())));
+        // Actualise la liste des salons pour tous les clients qui viennent de partir
+        sender.getServer().broadcastLobbyList();
     }
 }

@@ -32,7 +32,6 @@ import java.util.List;
  */
 public class GameRenderer {
 
-    private static final int TILE     = 48;
     private static final int HUD_HEIGHT = 54;
     private static final int ICON     = 32; // taille des icônes HUD
     private static final int ICON_GAP =  4; // espace entre icônes
@@ -40,16 +39,19 @@ public class GameRenderer {
     private final SpriteLoader sprites;
     private final int mazeW;
     private final int mazeH;
-    private boolean won = false;
+    private final int tileSize;
+    private boolean won         = false;
+    private int     localPlayerId = -1; // -1 = utiliser index 0 (mode hors ligne)
 
     /** Variants stables par case — calculés une seule fois à la construction. */
     private final int[][] groundVariant;
     private final int[][] wallVariant;
 
-    public GameRenderer(Maze maze) {
+    public GameRenderer(Maze maze, int tileSize) {
         this.sprites = new SpriteLoader();
         this.mazeW   = maze.getWidth();
         this.mazeH   = maze.getHeight();
+        this.tileSize = tileSize;
         this.groundVariant = new int[mazeW][mazeH];
         this.wallVariant   = new int[mazeW][mazeH];
         for (int x = 0; x < mazeW; x++) {
@@ -60,9 +62,9 @@ public class GameRenderer {
         }
     }
 
-    public int canvasWidth()  { return mazeW * TILE; }
-    public int canvasHeight() { return mazeH * TILE; }
-    public int getTile()      { return TILE; }
+    public int canvasWidth()  { return mazeW * tileSize; }
+    public int canvasHeight() { return mazeH * tileSize + HUD_HEIGHT; }
+    public int getTile()      { return tileSize; }
 
     // -----------------------------------------------------------------------
     // Entrée principale appelée depuis AnimationTimer
@@ -93,7 +95,7 @@ public class GameRenderer {
         for (int x = 0; x < mazeW; x++) {
             for (int y = 0; y < mazeH; y++) {
                 CellType type = maze.getCell(x, y).getType();
-                int px = x * TILE, py = y * TILE;
+                int px = x * tileSize, py = y * tileSize;
                 switch (type) {
                     case FLOOR, SPAWN -> {
                         drawSprite(gc, sprites.getGround(groundVariant[x][y]), px, py);
@@ -126,7 +128,7 @@ public class GameRenderer {
             }
             Image img = sprites.getExplosion(variant, frame);
             for (int[] cell : exp.getAffectedCells()) {
-                drawSprite(gc, img, cell[0] * TILE, cell[1] * TILE);
+                drawSprite(gc, img, cell[0] * tileSize, cell[1] * tileSize);
             }
         }
     }
@@ -142,7 +144,7 @@ public class GameRenderer {
             if (b instanceof BombView bv) {
                 frame = bv.getCurrentFrame(nowMs);
             }
-            drawSprite(gc, sprites.getBomb(frame), b.getX() * TILE, b.getY() * TILE);
+            drawSprite(gc, sprites.getBomb(frame), b.getX() * tileSize, b.getY() * tileSize);
         }
     }
 
@@ -153,8 +155,8 @@ public class GameRenderer {
     private void drawPlayers(GraphicsContext gc, List<? extends Player> players, long nowMs) {
         for (Player p : players) {
             if (p instanceof PlayerView pv) {
-                double vx = pv.getVisualX();
-                double vy = pv.getVisualY();
+                double vx = pv.getVisualX(tileSize);
+                double vy = pv.getVisualY(tileSize);
                 if (!p.isAlive()) {
                     Image death = sprites.getCharacterDeath(pv.getCharId(), pv.getDeathFrame(nowMs));
                     if (death != null) drawSprite(gc, death, vx, vy);
@@ -168,11 +170,11 @@ public class GameRenderer {
             } else {
                 // Fallback si Player brut (mode test sans View)
                 if (!p.isAlive()) {
-                    drawDeathCross(gc, p.getX() * TILE, p.getY() * TILE);
+                    drawDeathCross(gc, p.getX() * tileSize, p.getY() * tileSize);
                     continue;
                 }
                 Image img = sprites.getCharacterIdle(0);
-                if (img != null) drawSprite(gc, img, p.getX() * TILE, p.getY() * TILE);
+                if (img != null) drawSprite(gc, img, p.getX() * tileSize, p.getY() * tileSize);
             }
         }
     }
@@ -180,15 +182,18 @@ public class GameRenderer {
     private void drawDeathCross(GraphicsContext gc, double px, double py) {
         gc.setStroke(Color.RED);
         gc.setLineWidth(3);
-        gc.strokeLine(px + 6, py + 6, px + TILE - 6, py + TILE - 6);
-        gc.strokeLine(px + TILE - 6, py + 6, px + 6, py + TILE - 6);
+        // Marge dynamique pour que cela s'adapte à la taille de la case
+        double margin = Math.max(2, tileSize * 0.15);
+        gc.strokeLine(px + margin, py + margin, px + tileSize - margin, py + tileSize - margin);
+        gc.strokeLine(px + tileSize - margin, py + margin, px + margin, py + tileSize - margin);
     }
 
     // -----------------------------------------------------------------------
     // HUD
     // -----------------------------------------------------------------------
 
-    public void setWon(boolean won) { this.won = won; }
+    public void setWon(boolean won)           { this.won = won; }
+    public void setLocalPlayerId(int playerId) { this.localPlayerId = playerId; }
 
     /** Overlay victoire : assombrit légèrement et centre win.gif par-dessus tout. */
     private void drawWinOverlay(GraphicsContext gc) {
@@ -203,7 +208,13 @@ public class GameRenderer {
     /** Overlay dessiné par-dessus le jeu : cœurs en haut à gauche, bombes en haut à droite. */
     private void drawOverlay(GraphicsContext gc, List<? extends Player> players) {
         if (players.isEmpty()) return;
-        Player p = players.get(0);
+        Player p = null;
+        if (localPlayerId >= 0) {
+            for (Player pl : players) {
+                if (pl.getId() == localPlayerId) { p = pl; break; }
+            }
+        }
+        if (p == null) p = players.get(0);
 
         int pad = 6; // padding interne de la pastille
         int top = 8; // marge depuis le bord du canvas
@@ -238,6 +249,6 @@ public class GameRenderer {
     // -----------------------------------------------------------------------
 
     private void drawSprite(GraphicsContext gc, Image img, double px, double py) {
-        gc.drawImage(img, px, py, TILE, TILE);
+        gc.drawImage(img, px, py, tileSize, tileSize);
     }
 }

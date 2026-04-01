@@ -23,12 +23,6 @@ public class ConnectCommand implements MessageCommand {
         sender.setPseudo(msg.getPseudo());
         Logger.getInstance().info("Joueur connecté : " + msg.getPseudo()
                 + " (id=" + sender.getClientId() + ")");
-
-        List<Lobby> lobbies = sender.getServer().getLobbyManager().getLobbies();
-        List<LobbyListMessage.LobbyEntry> entries = lobbies.stream()
-                .map(l -> new LobbyListMessage.LobbyEntry(
-                        l.getId(), l.getName(), l.getPlayerCount(), l.getMaxPlayers()))
-                .collect(Collectors.toList());
-        sender.send(new LobbyListMessage(entries));
+        sender.send(sender.getServer().getLobbyManager().buildLobbyListMessage());
     }
 }

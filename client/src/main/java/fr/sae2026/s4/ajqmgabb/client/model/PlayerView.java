@@ -27,9 +27,9 @@ import java.util.List;
  */
 public class PlayerView extends Player {
 
-    private static final int    TILE              = 48;
-    private static final double THRESHOLD_PX      = TILE * 1.5;  // 72 px
-    private static final double SLIDE_SPEED_PX_MS = 0.40;         // ~400 px/s
+    private static final double THRESHOLD_GRID = 1.5;
+    private static final double SLIDE_SPEED_GRID_MS = 1.0 / 120.0;
+
     /**
      * Durée d'une frame de marche. Le glissement d'une case dure
      * TILE / SLIDE_SPEED = 48 / 0.40 = 120 ms. Avec 3 frames à 40 ms
@@ -55,10 +55,10 @@ public class PlayerView extends Player {
     public PlayerView(int id, int x, int y, int charId) {
         super(id, x, y);
         this.charId  = charId;
-        this.visualX = x * TILE;
-        this.visualY = y * TILE;
-        this.targetX = visualX;
-        this.targetY = visualY;
+        this.visualX = x;
+        this.visualY = y;
+        this.targetX = x;
+        this.targetY = y;
     }
 
     // -----------------------------------------------------------------------
@@ -72,15 +72,14 @@ public class PlayerView extends Player {
     @Override
     public void setPosition(int gx, int gy) {
         super.setPosition(gx, gy);
-        double tpx    = gx * TILE;
-        double tpy    = gy * TILE;
-        double dx     = tpx - visualX;
-        double dy     = tpy - visualY;
+        double dx     = gx - visualX;
+        double dy     = gy - visualY;
         double distSq = dx * dx + dy * dy;
-        if (distSq > THRESHOLD_PX * THRESHOLD_PX) {
-            visualX = tpx;
-            visualY = tpy;
-        } else if (distSq > 0.25) {
+        if (distSq > THRESHOLD_GRID * THRESHOLD_GRID) {
+            visualX = gx;
+            visualY = gy;
+        } else if (distSq > 0.0001) {
+
             // Déduire la direction pour orienter le sprite (mode en ligne)
             if (Math.abs(dx) >= Math.abs(dy)) {
                 lastDir = dx > 0 ? Direction.RIGHT : Direction.LEFT;
@@ -88,8 +87,8 @@ public class PlayerView extends Player {
                 lastDir = dy > 0 ? Direction.DOWN : Direction.UP;
             }
         }
-        targetX = tpx;
-        targetY = tpy;
+        targetX = gx;
+        targetY = gy;
     }
 
     @Override
@@ -97,8 +96,8 @@ public class PlayerView extends Player {
         boolean moved = super.move(dir, maze, activeBombs);
         if (moved) {
             lastDir = dir;
-            targetX = getX() * TILE;
-            targetY = getY() * TILE;
+            targetX = getX();
+            targetY = getY();
         }
         return moved;
     }
@@ -121,9 +120,9 @@ public class PlayerView extends Player {
                 double dx     = targetX - visualX;
                 double dy     = targetY - visualY;
                 double distSq = dx * dx + dy * dy;
-                if (distSq > 0.01) {
+                if (distSq > 0.00001) {
                     double dist = Math.sqrt(distSq);
-                    double step = SLIDE_SPEED_PX_MS * deltaMs;
+                    double step = SLIDE_SPEED_GRID_MS * deltaMs;
                     if (step >= dist) {
                         visualX = targetX;
                         visualY = targetY;
@@ -139,7 +138,7 @@ public class PlayerView extends Player {
         // isWalking vrai tant que la position visuelle n'a pas rejoint la cible
         double dvx = targetX - visualX;
         double dvy = targetY - visualY;
-        isWalking = dvx * dvx + dvy * dvy > 0.25;
+        isWalking = dvx * dvx + dvy * dvy > 0.0001;
 
         // Avance la frame d'animation pendant le glissement
         if (isWalking && nowMs - lastFrameMs >= FRAME_DURATION_MS) {
@@ -164,8 +163,9 @@ public class PlayerView extends Player {
     public Direction getLastDir()    { return lastDir; }
     public int       getSpriteFrame() { return spriteFrame; }
     public boolean   isWalking()      { return isWalking; }
-    public double    getVisualX()     { return visualX; }
-    public double    getVisualY()     { return visualY; }
+    public double    getVisualX(int tileSize) { return visualX * tileSize; }
+    public double    getVisualY(int tileSize) { return visualY * tileSize; }
+
 
     public int getDeathFrame(long nowMs) {
         if (deathStartMs < 0) return 0;

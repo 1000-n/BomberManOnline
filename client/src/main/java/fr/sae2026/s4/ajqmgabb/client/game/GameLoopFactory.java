@@ -22,9 +22,18 @@ import java.util.List;
  */
 public final class GameLoopFactory {
 
-    private static final GenerationAlgorithm ALGO = GenerationAlgorithm.DFS;
+    private static final GenerationAlgorithm ALGO         = GenerationAlgorithm.DFS;
+    private static final int                 MAX_SCREEN_W  = 1100;
+    private static final int                 MAX_SCREEN_H  = 800;
 
     private GameLoopFactory() {}
+
+    static int calcTileSize(int mazeW, int mazeH) {
+        int t = Math.min(MAX_SCREEN_W / mazeW, (MAX_SCREEN_H - 120) / mazeH);
+        if (t > 40) t = 40;
+        if (t < 12) t = 12;
+        return t;
+    }
 
     // -----------------------------------------------------------------------
     // Création hors ligne
@@ -60,7 +69,7 @@ public final class GameLoopFactory {
             aiPlayers.add(new AIPlayer(strategy, aiView));
         }
 
-        return new OfflineGameLoop(maze, human, allPlayers, aiPlayers);
+        return new OfflineGameLoop(maze, human, allPlayers, aiPlayers, calcTileSize(width, height));
     }
 
     // -----------------------------------------------------------------------
@@ -81,6 +90,6 @@ public final class GameLoopFactory {
             playerViews.add(new PlayerView(info.id(), info.x(), info.y(), i));
         }
 
-        return new OnlineGameLoop(msg.getLocalPlayerId(), maze, playerViews);
+        return new OnlineGameLoop(msg.getLocalPlayerId(), maze, playerViews, calcTileSize(w, h));
     }
 }

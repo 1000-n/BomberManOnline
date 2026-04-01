@@ -24,6 +24,8 @@ public class JoinLobbyCommand implements MessageCommand {
                     ? sender.getPseudo() + "'s lobby"
                     : msg.getLobbyName();
             lobby = manager.createLobby(name, msg.getAiCount());
+            lobby.setWidth(msg.getWidth());
+            lobby.setHeight(msg.getHeight());
             Logger.getInstance().info("Salon créé : " + lobby.getName() + " (" + lobby.getId() + ")"
                     + (msg.getAiCount() > 0 ? " — " + msg.getAiCount() + " IA" : ""));
         } else {
@@ -31,17 +33,14 @@ public class JoinLobbyCommand implements MessageCommand {
         }
 
         if (lobby == null || !lobby.addPlayer(sender)) {
-            // Salon introuvable ou plein : renvoyer la liste à jour
-            sender.send(new LobbyListMessage(
-                    manager.getLobbies().stream()
-                            .map(l -> new LobbyListMessage.LobbyEntry(
-                                    l.getId(), l.getName(), l.getPlayerCount(), l.getMaxPlayers()))
-                            .collect(Collectors.toList())));
+            // Salon introuvable ou plein : renvoyer la liste à jour à ce joueur
+            sender.send(manager.buildLobbyListMessage());
             return;
         }
 
         sender.setLobbyId(lobby.getId());
         Logger.getInstance().info(sender.getPseudo() + " a rejoint : " + lobby.getName());
         lobby.broadcast(lobby.buildUpdateMessage());
+        sender.getServer().broadcastLobbyList();
     }
 }

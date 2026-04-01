@@ -25,6 +25,7 @@ public class GameInitAckCommand implements MessageCommand {
             lobby.setState(LobbyState.IN_GAME);
             Logger.getInstance().info(
                     "Tous les ACK reçus — partie démarrée : « " + lobby.getName() + " »");
+            sender.getServer().broadcastLobbyList();
             GameSession session = lobby.getGameSession();
             if (session != null) session.start();
         }

@@ -48,12 +48,12 @@ public class OfflineGameLoop extends GameLoop {
     private long lastAiTickNs = 0;
 
     OfflineGameLoop(Maze maze, PlayerView humanPlayer,
-                    List<Player> allPlayers, List<AIPlayer> aiPlayers) {
+                    List<Player> allPlayers, List<AIPlayer> aiPlayers, int tileSize) {
         this.maze        = maze;
         this.humanPlayer = humanPlayer;
         this.allPlayers  = allPlayers;
         this.aiPlayers   = aiPlayers;
-        this.renderer    = new GameRenderer(maze);
+        this.renderer    = new GameRenderer(maze, tileSize);
         this.canvas      = new Canvas(renderer.canvasWidth(), renderer.canvasHeight());
     }
 

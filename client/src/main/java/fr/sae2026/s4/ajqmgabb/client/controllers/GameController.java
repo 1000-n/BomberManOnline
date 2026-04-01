@@ -88,6 +88,7 @@ public class GameController implements NetworkObserver {
             PlayerView pv = playerById.get(ps.id());
             if (pv != null) {
                 pv.syncFromServer(ps.x(), ps.y(), ps.hp());
+                pv.setAvailableBombs(ps.availableBombs());
             }
         }
 
