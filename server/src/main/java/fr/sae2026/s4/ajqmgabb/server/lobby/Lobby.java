@@ -3,7 +3,9 @@ package fr.sae2026.s4.ajqmgabb.server.lobby;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.GenerationAlgorithm;
 import fr.sae2026.s4.ajqmgabb.common.network.LobbyUpdateMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.Message;
+import fr.sae2026.s4.ajqmgabb.common.utils.logger.Logger;
 import fr.sae2026.s4.ajqmgabb.server.game.GameSession;
+import fr.sae2026.s4.ajqmgabb.server.network.BombermanServer;
 import fr.sae2026.s4.ajqmgabb.server.network.ClientHandler;
 
 import java.util.*;
@@ -11,118 +13,145 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Représente un salon d'attente ou une partie en cours.
- * Thread-safe : addPlayer/removePlayer/toggleReady/recordAck sont synchronized.
+ *
+ * La logique propre à chaque phase est déléguée à l'état courant ({@link LobbyState}).
+ * Thread-safe : toutes les méthodes sensibles sont synchronisées.
  */
 public class Lobby {
 
     public static final int MAX_PLAYERS = 4;
 
-    private final String id;
-    private final String name;
-    private final List<ClientHandler>  players      = new CopyOnWriteArrayList<>();
-    private final Set<ClientHandler>   readyPlayers = Collections.synchronizedSet(new HashSet<>());
-    private final Set<ClientHandler>   ackedPlayers = Collections.synchronizedSet(new HashSet<>());
-    private volatile LobbyState  state          = LobbyState.WAITING;
-    private volatile GameSession gameSession;
-    private volatile Thread      countdownThread;
-    private int aiCount = 0;
-    private int width = 15;
-    private int height = 15;
+    private final String           id;
+    private final String           name;
+    private final BombermanServer  server;
+
+    // Collections partagées — accès contrôlé par les méthodes synchronized de Lobby
+    final List<ClientHandler> players      = new CopyOnWriteArrayList<>();
+    final Set<ClientHandler>  readyPlayers = Collections.synchronizedSet(new HashSet<>());
+    final Set<ClientHandler>  ackedPlayers = Collections.synchronizedSet(new HashSet<>());
+
+    // Configuration du salon
+    private int                aiCount   = 0;
+    private int                width     = 15;
+    private int                height    = 15;
     private GenerationAlgorithm algorithm = GenerationAlgorithm.DFS;
 
-    public Lobby(String id, String name) {
-        this.id   = id;
-        this.name = name;
+    private volatile GameSession gameSession;
+    private LobbyState           state;
+
+    public Lobby(String id, String name, BombermanServer server) {
+        this.id     = id;
+        this.name   = name;
+        this.server = server;
+        this.state  = new WaitingState(this);
     }
 
-    public String     getId()          { return id; }
-    public String     getName()        { return name; }
-    public int        getPlayerCount() { return players.size(); }
-    public int        getMaxPlayers()  { return MAX_PLAYERS; }
-    public LobbyState getState()       { return state; }
-    public void       setState(LobbyState s) { this.state = s; }
-    public GameSession getGameSession()               { return gameSession; }
-    public void        setGameSession(GameSession gs) { this.gameSession = gs; }
-    public int         getAiCount()                   { return aiCount; }
-    public void        setAiCount(int count)          { this.aiCount = count; }
-    public List<ClientHandler> getPlayers()           { return players; }
-    public int         getWidth()                     { return width; }
-    public void        setWidth(int width)            { this.width = width; }
-    public int         getHeight()                    { return height; }
-    public void        setHeight(int height)          { this.height = height; }
-    public GenerationAlgorithm getAlgorithm()                          { return algorithm; }
-    public void                setAlgorithm(GenerationAlgorithm algo)  { this.algorithm = algo; }
+    // -----------------------------------------------------------------------
+    // Délégation aux états
+    // -----------------------------------------------------------------------
 
-    public void setCountdownThread(Thread t) { this.countdownThread = t; }
-
-    /** @return true si le joueur a bien été ajouté */
+    /** Tente d'ajouter un joueur au salon. @return true si accepté. */
     public synchronized boolean addPlayer(ClientHandler player) {
-        if (players.size() >= MAX_PLAYERS || state != LobbyState.WAITING) return false;
-        players.add(player);
-        return true;
+        return state.onAddPlayer(player);
     }
 
+    /** Retire un joueur du salon, quelle que soit la phase. */
     public synchronized void removePlayer(ClientHandler player) {
         players.remove(player);
-        readyPlayers.remove(player);
         ackedPlayers.remove(player);
-        // Si un joueur se déconnecte pendant le countdown, on l'annule
-        if (state == LobbyState.STARTING) {
-            cancelCountdown();
-        }
+        state.onPlayerRemoved(player);
     }
 
     /**
-     * Bascule l'état prêt/pas prêt du joueur.
-     * @return true si le joueur est maintenant prêt, false s'il ne l'est plus
+     * Bascule l'état prêt d'un joueur.
+     * Si tous sont prêts, déclenche automatiquement le countdown (via WaitingState).
+     * Si un joueur se déprête pendant le countdown, l'annule (via StartingState).
      */
-    public synchronized boolean toggleReady(ClientHandler player) {
-        if (readyPlayers.contains(player)) {
-            readyPlayers.remove(player);
-            return false;
-        } else {
-            readyPlayers.add(player);
-            return true;
+    public synchronized void toggleReady(ClientHandler player) {
+        LobbyState before = this.state;
+        this.state.onToggleReady(player);
+        // Si une transition a eu lieu, transitionTo() a déjà diffusé la mise à jour.
+        // Sinon on diffuse le changement de prêt.
+        if (this.state == before) {
+            broadcast(buildUpdateMessage());
         }
     }
 
-    /** @return true si tous les joueurs sont prêts (>= 1 si mode IA, >= 2 sinon) */
-    public synchronized boolean allReady() {
+    /** Enregistre un ACK. La transition IN_GAME est gérée par StartingState. */
+    public synchronized void recordAck(ClientHandler player) {
+        state.onAck(player);
+    }
+
+    /** Appelé par GameSession en fin de partie. */
+    public synchronized void onGameEnd() {
+        state.onGameEnd();
+    }
+
+    /**
+     * Effectue la transition vers un nouvel état :
+     * met à jour l'état, appelle son hook {@code onEnter()}, puis diffuse la mise à jour.
+     * Package-private : appelé uniquement par les classes d'état.
+     */
+    synchronized void transitionTo(LobbyState newState) {
+        Logger.getInstance().info(
+                "Salon « " + name + " » : " + state.label() + " → " + newState.label());
+        this.state = newState;
+        newState.onEnter();
+        broadcast(buildUpdateMessage());
+    }
+
+    // -----------------------------------------------------------------------
+    // Utilitaires package-private — accès réservé aux classes d'état
+    // -----------------------------------------------------------------------
+
+    void addToReady(ClientHandler p)     { readyPlayers.add(p); }
+    void removeFromReady(ClientHandler p){ readyPlayers.remove(p); }
+    boolean isReady(ClientHandler p)     { return readyPlayers.contains(p); }
+    void addToAcked(ClientHandler p)     { ackedPlayers.add(p); }
+    void removeFromAcked(ClientHandler p){ ackedPlayers.remove(p); }
+    boolean allAcked()                   { return ackedPlayers.containsAll(players); }
+    void clearReadyAndAcked()            { readyPlayers.clear(); ackedPlayers.clear(); }
+
+    /** @return true si >= 1 joueur humain (mode IA) ou >= 2 joueurs, et tous prêts. */
+    boolean allReady() {
         int minHumans = aiCount > 0 ? 1 : 2;
         return players.size() >= minHumans && readyPlayers.containsAll(players);
     }
 
-    /**
-     * Annule le countdown en cours : interrompt le thread, remet l'état à WAITING
-     * et diffuse la mise à jour du salon.
-     */
-    public synchronized void cancelCountdown() {
-        Thread t = countdownThread;
-        if (t != null) {
-            t.interrupt();
-            countdownThread = null;
-        }
-        state = LobbyState.WAITING;
-        broadcast(buildUpdateMessage());
-    }
+    // -----------------------------------------------------------------------
+    // API publique — lecture
+    // -----------------------------------------------------------------------
 
-    /**
-     * Remet le salon à l'état WAITING après la fin d'une partie.
-     * Vide les sets ready/acked, supprime la session et notifie les membres.
-     */
-    public synchronized void resetAfterGame() {
-        readyPlayers.clear();
-        ackedPlayers.clear();
-        gameSession = null;
-        state = LobbyState.WAITING;
-        broadcast(buildUpdateMessage());
-    }
+    public String           getId()          { return id; }
+    public String           getName()        { return name; }
+    public BombermanServer  getServer()      { return server; }
+    public int              getPlayerCount() { return players.size(); }
+    public int              getMaxPlayers()  { return MAX_PLAYERS; }
+    public LobbyState       getState()       { return state; }
+    public List<ClientHandler> getPlayers()  { return players; }
+    public GameSession      getGameSession() { return gameSession; }
+    public int              getAiCount()     { return aiCount; }
+    public int              getWidth()       { return width; }
+    public int              getHeight()      { return height; }
+    public GenerationAlgorithm getAlgorithm(){ return algorithm; }
 
-    /** @return true si tous les ACK sont reçus */
-    public synchronized boolean recordAck(ClientHandler player) {
-        ackedPlayers.add(player);
-        return ackedPlayers.containsAll(players);
-    }
+    public boolean isInGame()   { return state instanceof InGameState; }
+    public boolean isWaiting()  { return state instanceof WaitingState; }
+    public boolean isStarting() { return state instanceof StartingState; }
+
+    // -----------------------------------------------------------------------
+    // API publique — écriture
+    // -----------------------------------------------------------------------
+
+    public void setGameSession(GameSession gs) { this.gameSession = gs; }
+    public void setAiCount(int count)          { this.aiCount = count; }
+    public void setWidth(int w)                { this.width = w; }
+    public void setHeight(int h)               { this.height = h; }
+    public void setAlgorithm(GenerationAlgorithm a) { this.algorithm = a; }
+
+    // -----------------------------------------------------------------------
+    // Diffusion
+    // -----------------------------------------------------------------------
 
     /** Diffuse un message à tous les membres du salon. */
     public void broadcast(Message msg) {
