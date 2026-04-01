@@ -1,5 +1,6 @@
 package fr.sae2026.s4.ajqmgabb.server.lobby;
 
+import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.GenerationAlgorithm;
 import fr.sae2026.s4.ajqmgabb.common.network.LobbyUpdateMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.Message;
 import fr.sae2026.s4.ajqmgabb.server.game.GameSession;
@@ -27,6 +28,7 @@ public class Lobby {
     private int aiCount = 0;
     private int width = 15;
     private int height = 15;
+    private GenerationAlgorithm algorithm = GenerationAlgorithm.DFS;
 
     public Lobby(String id, String name) {
         this.id   = id;
@@ -48,6 +50,8 @@ public class Lobby {
     public void        setWidth(int width)            { this.width = width; }
     public int         getHeight()                    { return height; }
     public void        setHeight(int height)          { this.height = height; }
+    public GenerationAlgorithm getAlgorithm()                          { return algorithm; }
+    public void                setAlgorithm(GenerationAlgorithm algo)  { this.algorithm = algo; }
 
     public void setCountdownThread(Thread t) { this.countdownThread = t; }
 

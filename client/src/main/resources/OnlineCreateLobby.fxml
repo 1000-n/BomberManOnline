@@ -50,6 +50,12 @@
             <Label text="Joueurs maximum :" styleClass="lbl-field" prefWidth="170"/>
             <Spinner fx:id="maxPlayersSpinner" prefWidth="220"/>
         </HBox>
+
+        <HBox alignment="CENTER_LEFT" spacing="12">
+            <Label text="Algorithme du labyrinthe :" styleClass="lbl-field" prefWidth="170"/>
+            <ComboBox fx:id="algoCombo" prefWidth="220"/>
+        </HBox>
+
     </VBox>
 
     <!-- Footer -->
