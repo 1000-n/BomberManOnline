@@ -8,12 +8,18 @@ import fr.sae2026.s4.ajqmgabb.client.model.ExplosionView;
 import fr.sae2026.s4.ajqmgabb.client.model.PlayerView;
 import fr.sae2026.s4.ajqmgabb.client.network.NetworkManager;
 import fr.sae2026.s4.ajqmgabb.client.render.GameRenderer;
+import fr.sae2026.s4.ajqmgabb.client.ui.AudioBar;
+import fr.sae2026.s4.ajqmgabb.client.ui.ChatOverlay;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Direction;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import fr.sae2026.s4.ajqmgabb.common.network.BombPlaceMessage;
+import fr.sae2026.s4.ajqmgabb.common.network.ChatMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.PlayerMoveMessage;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.canvas.Canvas;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 import java.util.ArrayList;
@@ -41,6 +47,8 @@ public class OnlineGameLoop extends GameLoop {
 
     private PlayerView     localPlayer;
     private GameController gameController;
+    private final ChatOverlay chatOverlay = new ChatOverlay(
+            msg -> NetworkManager.getInstance().send(new ChatMessage("", msg)));
 
     OnlineGameLoop(int localPlayerId, Maze maze, List<PlayerView> playerViews, int tileSize) {
         this.localPlayerId = localPlayerId;
@@ -60,17 +68,24 @@ public class OnlineGameLoop extends GameLoop {
 
     @Override
     protected void buildScene() {
-        App.setSceneRoot(new VBox(canvas));
-        App.resizeStage(renderer.canvasWidth(), renderer.canvasHeight());
+        StackPane gameArea = new StackPane(canvas);
+        StackPane.setAlignment(chatOverlay, Pos.BOTTOM_CENTER);
+        StackPane.setMargin(chatOverlay, new Insets(0, 0, 8, 0));
+        gameArea.getChildren().add(chatOverlay);
+        App.setSceneRoot(new VBox(gameArea, AudioBar.build()));
+        App.resizeStage(renderer.canvasWidth(), renderer.canvasHeight() + 44);
         App.getMainStage().setTitle("Bomberman — En ligne");
         AudioManager.getInstance().play();
     }
 
     @Override
     protected void setupInput() {
+        // Chat doit être attaché AVANT input pour avoir la priorité sur les touches
+        chatOverlay.attachToScene(App.getScene());
         input.attach(App.getScene());
         gameController = new GameController(localPlayerId, playerViews, bombs, explosions, maze);
         NetworkManager.getInstance().addObserver(gameController);
+        NetworkManager.getInstance().addObserver(chatOverlay);
         NetworkManager.getInstance().addUdpObserver(gameController);
         NetworkManager.getInstance().startUdp(localPlayerId);
     }
@@ -93,12 +108,14 @@ public class OnlineGameLoop extends GameLoop {
 
     @Override
     protected void cleanup() {
+        chatOverlay.detachFromScene(App.getScene());
         input.detach(App.getScene());
         if (gameController != null) {
             NetworkManager.getInstance().removeObserver(gameController);
             NetworkManager.getInstance().removeUdpObserver(gameController);
             gameController = null;
         }
+        NetworkManager.getInstance().removeObserver(chatOverlay);
         NetworkManager.getInstance().stopUdp();
     }
 }
