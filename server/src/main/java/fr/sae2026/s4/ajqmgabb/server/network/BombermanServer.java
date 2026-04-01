@@ -20,18 +20,21 @@ public class BombermanServer {
 
     private final int                 port;
     private ServerSocket              serverSocket;
-    private final List<ClientHandler> clients      = Collections.synchronizedList(new ArrayList<>());
-    private final LobbyManager        lobbyManager = new LobbyManager();
-    private volatile boolean          isRunning    = true;
+    private final List<ClientHandler> clients        = Collections.synchronizedList(new ArrayList<>());
+    private final LobbyManager        lobbyManager   = new LobbyManager();
+    private final UdpGameBroadcaster  udpBroadcaster;
+    private volatile boolean          isRunning      = true;
 
     public BombermanServer(int port) {
-        this.port = port;
+        this.port           = port;
+        this.udpBroadcaster = new UdpGameBroadcaster(port + 1);
     }
 
     public void start() {
+        udpBroadcaster.start();
         try {
             serverSocket = new ServerSocket(port);
-            Logger.getInstance().info("Serveur lancé sur le port " + port);
+            Logger.getInstance().info("Serveur lancé sur le port " + port + " (UDP: " + (port + 1) + ")");
 
             while (isRunning) {
                 Socket socket = serverSocket.accept();
@@ -68,7 +71,7 @@ public class BombermanServer {
         if (handler.getLobbyId() != null) {
             Lobby lobby = lobbyManager.getLobby(handler.getLobbyId());
             if (lobby != null) {
-                lobby.removePlayer(handler);
+                lobby.handlePlayerDisconnect(handler);
                 if (lobby.getPlayerCount() == 0) {
                     lobbyManager.removeLobby(lobby.getId());
                     Logger.getInstance().info("Salon supprimé (vide) : " + lobby.getName());
@@ -80,10 +83,12 @@ public class BombermanServer {
         }
     }
 
-    public LobbyManager getLobbyManager() { return lobbyManager; }
+    public LobbyManager      getLobbyManager()    { return lobbyManager;   }
+    public UdpGameBroadcaster getUdpBroadcaster() { return udpBroadcaster; }
 
     public void stop() {
         isRunning = false;
+        udpBroadcaster.stop();
         try { if (serverSocket != null) serverSocket.close(); } catch (IOException ignored) {}
     }
 }

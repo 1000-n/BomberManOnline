@@ -1,10 +1,13 @@
 package fr.sae2026.s4.ajqmgabb.client;
 
 import fr.sae2026.s4.ajqmgabb.client.audio.AudioManager;
+import fr.sae2026.s4.ajqmgabb.client.network.NetworkManager;
 import fr.sae2026.s4.ajqmgabb.client.controllers.GameOverController;
 import fr.sae2026.s4.ajqmgabb.client.game.GameLoop;
 import fr.sae2026.s4.ajqmgabb.client.game.GameLoopFactory;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.GenerationAlgorithm;
 import fr.sae2026.s4.ajqmgabb.common.network.GameInitMessage;
+import fr.sae2026.s4.ajqmgabb.common.utils.logger.Logger;
 
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -34,11 +37,12 @@ public class App extends Application {
     private static GameLoop currentLoop;
 
     // Dernière config locale — pour la fonctionnalité "Relancer"
-    private static int    lastWidth      = 15;
-    private static int    lastHeight     = 15;
-    private static int    lastHumanCount = 1;
-    private static int    lastAiCount    = 3;
-    private static String lastIaType     = "Stratège (Équilibrée)";
+    private static int                 lastWidth      = 15;
+    private static int                 lastHeight     = 15;
+    private static int                 lastHumanCount = 1;
+    private static int                 lastAiCount    = 3;
+    private static String              lastIaType     = "Stratège (Équilibrée)";
+    private static GenerationAlgorithm lastAlgo       = GenerationAlgorithm.DFS;
 
     // -----------------------------------------------------------------------
     // Cycle de vie JavaFX
@@ -48,12 +52,18 @@ public class App extends Application {
     public void start(Stage stage) throws Exception {
         instance  = this;
         mainStage = stage;
-        scene = new Scene(loadFXML("MainMenu"), 600, 400);
+        // Pré-chargement de tous les sons dès le lancement (évite tout freeze en jeu)
+        new Thread(() -> AudioManager.getInstance(), "audio-preload").start();
+        scene = new Scene(loadFXML("MainMenu"), 610, 730);
         stage.setTitle("Bomberman - Launcher");
         stage.setScene(scene);
         stage.setResizable(false);
-        stage.setOnCloseRequest(e -> AudioManager.getInstance().stop());
+        stage.setOnCloseRequest(e -> {
+            NetworkManager.getInstance().disconnect();
+            AudioManager.getInstance().stop();
+        });
         stage.show();
+        resizeStage(610, 730);
     }
 
     // -----------------------------------------------------------------------
@@ -61,9 +71,15 @@ public class App extends Application {
     // -----------------------------------------------------------------------
 
     public static void setRoot(String fxml) throws IOException {
-        scene.setRoot(loadFXML(fxml));
-        mainStage.setWidth(600);
-        mainStage.setHeight(400);
+        Parent root = loadFXML(fxml);
+        scene.setRoot(root);
+        if ("MainMenu".equals(fxml)) {
+            resizeStage(610, 730);
+        } else {
+            double w = root.prefWidth(-1);
+            double h = root.prefHeight(-1);
+            resizeStage(w > 0 ? w : 600, h > 0 ? h : 400);
+        }
     }
 
     /** Remplace la racine de la scène par un nœud JavaFX (mode jeu). */
@@ -98,17 +114,18 @@ public class App extends Application {
     // API statique pour les contrôleurs
     // -----------------------------------------------------------------------
 
-    public static void launchLocalGame(int width, int height, int humanCount, int aiCount, String iaType) {
+    public static void launchLocalGame(int width, int height, int humanCount, int aiCount,
+                                       String iaType, GenerationAlgorithm algo) {
         if (instance == null) return;
         lastWidth = width; lastHeight = height;
         lastHumanCount = humanCount; lastAiCount = aiCount;
-        lastIaType = iaType;
-        switchLoop(GameLoopFactory.createOffline(width, height, humanCount, aiCount, iaType));
+        lastIaType = iaType; lastAlgo = algo;
+        switchLoop(GameLoopFactory.createOffline(width, height, humanCount, aiCount, iaType, algo));
     }
 
     public static void relancerPartieLocale() {
         if (instance == null) return;
-        switchLoop(GameLoopFactory.createOffline(lastWidth, lastHeight, lastHumanCount, lastAiCount, lastIaType));
+        switchLoop(GameLoopFactory.createOffline(lastWidth, lastHeight, lastHumanCount, lastAiCount, lastIaType, lastAlgo));
     }
 
     public static void launchOnlineGame(GameInitMessage msg) {
@@ -130,10 +147,9 @@ public class App extends Application {
                 GameOverController ctrl = loader.getController();
                 ctrl.init(winnerPseudo, isWinner, isMultiplayer);
                 scene.setRoot(root);
-                mainStage.setWidth(600);
-                mainStage.setHeight(400);
+                resizeStage(600, 420);
             } catch (IOException e) {
-                e.printStackTrace();
+                Logger.getInstance().error("Impossible de charger GameOver.fxml : " + e.getMessage());
             }
         });
         AudioManager.getInstance().pause();
@@ -145,6 +161,7 @@ public class App extends Application {
 
     private static void switchLoop(GameLoop newLoop) {
         if (currentLoop != null) currentLoop.stop();
+        AudioManager.getInstance().stopWin(); // coupe la victoire si on relance
         currentLoop = newLoop;
         currentLoop.start();
     }

@@ -47,7 +47,12 @@ public class Bomb {
             if (!player.isAlive()) continue;
             for (int[] cell : cells) {
                 if (cell[0] == player.getX() && cell[1] == player.getY()) {
-                    player.takeDamage(1); break;
+                    player.takeDamage(1);
+                    // Kill reward : le poseur gagne un emplacement de bombe
+                    if (!player.isAlive() && player != owner) {
+                        owner.addBombSlot();
+                    }
+                    break;
                 }
             }
         }

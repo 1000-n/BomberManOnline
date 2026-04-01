@@ -6,6 +6,7 @@ import fr.sae2026.s4.ajqmgabb.client.network.NetworkObserver;
 import fr.sae2026.s4.ajqmgabb.common.network.Message;
 import fr.sae2026.s4.ajqmgabb.common.network.JoinLobbyMessage; // Le message de ton collègue
 import fr.sae2026.s4.ajqmgabb.common.network.LobbyUpdateMessage; // Le message de confirmation
+import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.GenerationAlgorithm;
 
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -14,6 +15,8 @@ import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
+import javafx.util.StringConverter;
+
 import java.io.IOException;
 
 public class OnlineCreateLobbyController implements NetworkObserver {
@@ -24,6 +27,8 @@ public class OnlineCreateLobbyController implements NetworkObserver {
     @FXML private Spinner<Integer> customWidthSpinner;
     @FXML private Spinner<Integer> customHeightSpinner;
     @FXML private Spinner<Integer> maxPlayersSpinner;
+    @FXML private ComboBox<GenerationAlgorithm> algoCombo;
+
 
     @FXML
     public void initialize() {
@@ -35,7 +40,23 @@ public class OnlineCreateLobbyController implements NetworkObserver {
         checkCustomSizeVisibility();
         SpinnerValueFactory<Integer> playerFactory = new SpinnerValueFactory.IntegerSpinnerValueFactory(2, 8, 4);
         maxPlayersSpinner.setValueFactory(playerFactory);
+
+        // Type d'algo de génération de la map
+        algoCombo.getItems().addAll(GenerationAlgorithm.values());
+        algoCombo.setConverter(new StringConverter<>() {
+            @Override public String toString(GenerationAlgorithm a) {
+                if (a == null) return "";
+                return switch (a) {
+                    case DFS          -> "Serpent - Exploration (DFS)";
+                    case RANDOM_MERGE -> "Blocs - Fusion aléatoire (Kruskal)";
+                };
+            }
+            @Override public GenerationAlgorithm fromString(String s) { return null; }
+        });
+        algoCombo.setValue(GenerationAlgorithm.DFS);
+
         NetworkManager.getInstance().addObserver(this);
+
     }
 
     private void checkCustomSizeVisibility() {
@@ -64,7 +85,7 @@ public class OnlineCreateLobbyController implements NetworkObserver {
         }
         int maxPlayers = maxPlayersSpinner.getValue();
         System.out.println("Demande de création -> Nom: " + lobbyName + " | Taille: " + finalWidth + "x" + finalHeight + " | Max Joueurs: " + maxPlayers+ " | IA: 0");
-        JoinLobbyMessage msg = new JoinLobbyMessage("", lobbyName, 0, finalWidth, finalHeight);
+        JoinLobbyMessage msg = new JoinLobbyMessage("", lobbyName, 0, finalWidth, finalHeight, algoCombo.getValue());
         NetworkManager.getInstance().send(msg);
     }
 

@@ -1,11 +1,13 @@
 package fr.sae2026.s4.ajqmgabb.client.controllers;
 
 import fr.sae2026.s4.ajqmgabb.client.App;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.GenerationAlgorithm;
 import javafx.fxml.FXML;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.layout.HBox;
+import javafx.util.StringConverter;
 
 import java.io.IOException;
 
@@ -16,11 +18,16 @@ public class OfflineConfigController {
     @FXML private Spinner<Integer> customWidthSpinner;
     @FXML private Spinner<Integer> customHeightSpinner;
 
+
     // NOUVEAU : Spinner pour les joueurs
     @FXML private Spinner<Integer> playerCountSpinner;
 
     @FXML private Spinner<Integer> enemyCountSpinner;
     @FXML private ComboBox<String> iaTypeCombo;
+
+
+    @FXML private ComboBox<GenerationAlgorithm> algoCombo;
+
 
     @FXML
     public void initialize() {
@@ -38,8 +45,22 @@ public class OfflineConfigController {
         enemyCountSpinner.setValueFactory(enemyFactory);
 
         // Profils des IA
-        iaTypeCombo.getItems().addAll("Kamikaze (Agressive)", "Survivant (Défensive)", "Stratège (Équilibrée)");
-        iaTypeCombo.getSelectionModel().select(2);
+        iaTypeCombo.getItems().addAll("Aléatoire", "Kamikaze (Agressive)", "Survivant (Défensive)", "Stratège (Équilibrée)");
+        iaTypeCombo.getSelectionModel().select(0);
+
+        // Type d'algo de génération de la map
+        algoCombo.getItems().addAll(GenerationAlgorithm.values());
+        algoCombo.setConverter(new StringConverter<>() {
+            @Override public String toString(GenerationAlgorithm a) {
+                if (a == null) return "";
+                return switch (a) {
+                    case DFS          -> "Serpent - Exploration (DFS)";
+                    case RANDOM_MERGE -> "Blocs - Fusion aléatoire (Kruskal)";
+                };
+            }
+            @Override public GenerationAlgorithm fromString(String s) { return null; }
+        });
+        algoCombo.setValue(GenerationAlgorithm.DFS);
     }
 
     private void checkCustomSizeVisibility() {
@@ -68,7 +89,7 @@ public class OfflineConfigController {
         System.out.println("Lancement local -> Carte : " + finalWidth + "x" + finalHeight
                 + " | Joueurs : " + players
                 + " | IA : " + enemies + "x " + iaType);
-        App.launchLocalGame(finalWidth, finalHeight, players, enemies, iaType);
+        App.launchLocalGame(finalWidth, finalHeight, players, enemies, iaType, algoCombo.getValue());
     }
 
     @FXML
