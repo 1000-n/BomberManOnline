@@ -13,8 +13,8 @@ package fr.sae2026.s4.ajqmgabb.common.model.entity;
  */
 public class PowerUp {
 
-    private static final long SPEED_BOOST_DURATION_MS = 15_000L;
-    private static final long STAR_DURATION_MS        =  5_000L;
+    static final long SPEED_BOOST_DURATION_MS = 15_000L;
+    static final long STAR_DURATION_MS        =  5_000L;
 
     private final int       x, y;
     private final PowerUpType type;
@@ -33,11 +33,7 @@ public class PowerUp {
         if (!player.isAlive()) return false;
         if (player.getX() != x || player.getY() != y) return false;
         collected = true;
-        switch (type) {
-            case SPEED_BOOST -> player.activateSpeedBoost(nowMs + SPEED_BOOST_DURATION_MS);
-            case EXTRA_HEART -> player.gainHp(1);
-            case STAR        -> player.activateStar(nowMs + STAR_DURATION_MS);
-        }
+        type.apply(player, nowMs);
         return true;
     }
 
