@@ -26,6 +26,7 @@ public class JoinLobbyCommand implements MessageCommand {
             lobby = manager.createLobby(name, msg.getAiCount());
             lobby.setWidth(msg.getWidth());
             lobby.setHeight(msg.getHeight());
+            lobby.setAlgorithm(msg.getAlgorithm());
             Logger.getInstance().info("Salon créé : " + lobby.getName() + " (" + lobby.getId() + ")"
                     + (msg.getAiCount() > 0 ? " — " + msg.getAiCount() + " IA" : ""));
         } else {

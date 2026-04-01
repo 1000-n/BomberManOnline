@@ -17,8 +17,11 @@ import java.util.Set;
  */
 public class InputHandler {
 
-    private static final long MOVE_COOLDOWN_NS = 150_000_000L; // 150 ms
-    private static final long BOMB_COOLDOWN_NS = 300_000_000L; // 300 ms
+    private static final long MOVE_COOLDOWN_NS       = 150_000_000L; // 150 ms
+    private static final long MOVE_COOLDOWN_BOOST_NS =  75_000_000L; //  75 ms (speed boost)
+    private static final long BOMB_COOLDOWN_NS       = 300_000_000L; // 300 ms
+
+    private boolean speedMode = false;
 
     private final Set<KeyCode> pressed = new HashSet<>();
     private long lastMoveNs = 0;
@@ -50,23 +53,28 @@ public class InputHandler {
      * Retourne la direction active si le cooldown de déplacement est écoulé,
      * null sinon. Consomme le cooldown à chaque direction retournée.
      */
+    /** Active ou désactive la vitesse rapide (boost). */
+    public void setSpeedMode(boolean fast) { this.speedMode = fast; }
+
     public Direction pollMove(long now) {
-        if (now - lastMoveNs <= MOVE_COOLDOWN_NS) return null;
+        long cooldown = speedMode ? MOVE_COOLDOWN_BOOST_NS : MOVE_COOLDOWN_NS;
+        if (now - lastMoveNs <= cooldown) return null;
+        KeyBindings kb = KeyBindings.getInstance();
         Direction dir = null;
-        if      (pressed.contains(KeyCode.UP))    dir = Direction.UP;
-        else if (pressed.contains(KeyCode.DOWN))  dir = Direction.DOWN;
-        else if (pressed.contains(KeyCode.LEFT))  dir = Direction.LEFT;
-        else if (pressed.contains(KeyCode.RIGHT)) dir = Direction.RIGHT;
+        if      (pressed.contains(kb.getUp()))    dir = Direction.UP;
+        else if (pressed.contains(kb.getDown()))  dir = Direction.DOWN;
+        else if (pressed.contains(kb.getLeft()))  dir = Direction.LEFT;
+        else if (pressed.contains(kb.getRight())) dir = Direction.RIGHT;
         if (dir != null) lastMoveNs = now;
         return dir;
     }
 
     /**
-     * Retourne true si ESPACE est pressé et le cooldown de bombe est écoulé.
+     * Retourne true si la touche bombe est pressée et le cooldown est écoulé.
      * Consomme le cooldown.
      */
     public boolean pollBomb(long now) {
-        if (pressed.contains(KeyCode.SPACE) && now - lastBombNs > BOMB_COOLDOWN_NS) {
+        if (pressed.contains(KeyBindings.getInstance().getBomb()) && now - lastBombNs > BOMB_COOLDOWN_NS) {
             lastBombNs = now;
             return true;
         }

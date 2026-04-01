@@ -3,12 +3,10 @@ package fr.sae2026.s4.ajqmgabb.client.game;
 import fr.sae2026.s4.ajqmgabb.client.model.PlayerView;
 import fr.sae2026.s4.ajqmgabb.common.model.ai.*;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
-import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.DFSMazeGenerator;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.CellType;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.GenerationAlgorithm;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.MazeFactory;
-import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.MazeGenerator;
 import fr.sae2026.s4.ajqmgabb.common.network.GameInitMessage;
 
 import java.util.ArrayList;
@@ -22,8 +20,11 @@ import java.util.List;
  */
 public final class GameLoopFactory {
 
-    private static final GenerationAlgorithm ALGO         = GenerationAlgorithm.DFS;
-    private static final int                 MAX_SCREEN_W  = 1100;
+    private static final int    MAX_SCREEN_W = 1100;
+    private static final java.util.Random RNG = new java.util.Random();
+
+    private static final List<AIStrategy> ALL_STRATEGIES =
+            List.of(new AggressiveStrategy(), new SurvivalStrategy(), new MixedStrategy());
     private static final int                 MAX_SCREEN_H  = 800;
 
     private GameLoopFactory() {}
@@ -41,8 +42,8 @@ public final class GameLoopFactory {
 
     public static OfflineGameLoop createOffline(int width, int height,
                                                 int humanCount, int aiCount,
-                                                String iaType) {
-        Maze maze = MazeFactory.createMaze(width, height, humanCount + aiCount, ALGO);
+                                                String iaType, GenerationAlgorithm algo) {
+        Maze maze = MazeFactory.createMaze(width, height, humanCount + aiCount, algo);
         var spawns = maze.getSpawnPoints();
 
         List<Player>   allPlayers = new ArrayList<>();
@@ -64,7 +65,8 @@ public final class GameLoopFactory {
             AIStrategy strategy = switch (iaType) {
                 case "Kamikaze (Agressive)"  -> new AggressiveStrategy();
                 case "Survivant (Défensive)" -> new SurvivalStrategy();
-                default                      -> new MixedStrategy();
+                case "Stratège (Équilibrée)" -> new MixedStrategy();
+                default                      -> ALL_STRATEGIES.get(RNG.nextInt(ALL_STRATEGIES.size()));
             };
             aiPlayers.add(new AIPlayer(strategy, aiView));
         }

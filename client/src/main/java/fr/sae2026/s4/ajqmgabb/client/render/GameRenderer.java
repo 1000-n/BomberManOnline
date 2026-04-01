@@ -6,12 +6,17 @@ import fr.sae2026.s4.ajqmgabb.client.model.PlayerView;
 import fr.sae2026.s4.ajqmgabb.client.sprite.SpriteLoader;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Bomb;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Explosion;
+import fr.sae2026.s4.ajqmgabb.common.model.entity.NuclearBomb;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
+import fr.sae2026.s4.ajqmgabb.common.model.entity.PowerUp;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.CellType;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.TextAlignment;
 
 import java.util.List;
 
@@ -21,14 +26,14 @@ import java.util.List;
  * Ordre de dessin (painter's algorithm — du fond vers le dessus) :
  *  1. Sol (ground variant aléatoire par cellule, stable via seed x+y)
  *  2. Murs (block variant stable)
- *  3. Explosions animées
- *  4. Bombes animées (mèche)
- *  5. Joueurs (sprites directionnels ou idle)
- *  6. HUD
- *
- * Le renderer ne connaît que les interfaces des entités communes.
- * Il utilise instanceof pour accéder aux propriétés visuelles des View
- * uniquement quand elles sont disponibles (fallback géométrique sinon).
+ *  3. Power-ups
+ *  4. Bombe nucléaire
+ *  5. Explosions animées
+ *  6. Bombes animées (mèche)
+ *  7. Joueurs (sprites directionnels ou idle) avec clignotement si invincibles
+ *  8. Flash rouge (dégât reçu par le joueur local)
+ *  9. HUD (cœurs, bombes)
+ * 10. Compte à rebours nucléaire si actif
  */
 public class GameRenderer {
 
@@ -36,12 +41,18 @@ public class GameRenderer {
     private static final int ICON     = 32; // taille des icônes HUD
     private static final int ICON_GAP =  4; // espace entre icônes
 
+    /** Durée du flash rouge à l'écran après un dégât (ms). */
+    private static final long DAMAGE_FLASH_MS = 300L;
+
     private final SpriteLoader sprites;
     private final int mazeW;
     private final int mazeH;
     private final int tileSize;
-    private boolean won         = false;
-    private int     localPlayerId = -1; // -1 = utiliser index 0 (mode hors ligne)
+    private boolean won           = false;
+    private int     localPlayerId = -1;
+
+    /** Timestamp de fin du flash rouge (-1 = pas actif). */
+    private long damageFlashUntilMs = -1L;
 
     /** Variants stables par case — calculés une seule fois à la construction. */
     private final int[][] groundVariant;
@@ -66,6 +77,11 @@ public class GameRenderer {
     public int canvasHeight() { return mazeH * tileSize + HUD_HEIGHT; }
     public int getTile()      { return tileSize; }
 
+    /** Déclenche le flash rouge (dégât reçu). */
+    public void triggerDamageFlash(long nowMs) {
+        damageFlashUntilMs = nowMs + DAMAGE_FLASH_MS;
+    }
+
     // -----------------------------------------------------------------------
     // Entrée principale appelée depuis AnimationTimer
     // -----------------------------------------------------------------------
@@ -74,17 +90,39 @@ public class GameRenderer {
                        List<? extends Player>    players,
                        List<? extends Bomb>       bombs,
                        List<? extends Explosion>  explosions,
+                       List<PowerUp>              powerUps,
+                       NuclearBomb                nuclearBomb,
                        long nowMs) {
 
         gc.setFill(Color.BLACK);
         gc.fillRect(0, 0, canvasWidth(), canvasHeight());
 
         drawMaze(gc, maze);
+        drawPowerUps(gc, powerUps);
+        drawNuclearBombIdle(gc, nuclearBomb, nowMs);
         drawExplosions(gc, explosions, nowMs);
         drawBombs(gc, bombs, nowMs);
         drawPlayers(gc, players, nowMs);
+
+        // Flash rouge par-dessus tout le jeu
+        if (nowMs < damageFlashUntilMs) {
+            double alpha = 0.35 * (damageFlashUntilMs - nowMs) / (double) DAMAGE_FLASH_MS;
+            gc.setFill(Color.rgb(220, 0, 0, Math.min(alpha, 0.35)));
+            gc.fillRect(0, 0, canvasWidth(), mazeH * tileSize);
+        }
+
         drawOverlay(gc, players);
+        drawNuclearCountdown(gc, nuclearBomb, nowMs);
         if (won) drawWinOverlay(gc);
+    }
+
+    /** Surcharge sans power-ups ni bombe nucléaire (rétrocompatibilité). */
+    public void render(GraphicsContext gc, Maze maze,
+                       List<? extends Player>   players,
+                       List<? extends Bomb>      bombs,
+                       List<? extends Explosion> explosions,
+                       long nowMs) {
+        render(gc, maze, players, bombs, explosions, List.of(), null, nowMs);
     }
 
     // -----------------------------------------------------------------------
@@ -112,6 +150,105 @@ public class GameRenderer {
                 }
             }
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // Power-ups
+    // -----------------------------------------------------------------------
+
+    private void drawPowerUps(GraphicsContext gc, List<PowerUp> powerUps) {
+        if (powerUps == null) return;
+        double r  = tileSize * 0.38;
+        double cx = tileSize * 0.5;
+        for (PowerUp pu : powerUps) {
+            if (pu.isCollected()) continue;
+            double px = pu.getX() * tileSize;
+            double py = pu.getY() * tileSize;
+            switch (pu.getType()) {
+                case SPEED_BOOST -> {
+                    // Botte : fond jaune
+                    gc.setFill(Color.GOLD);
+                    gc.fillOval(px + cx - r, py + cx - r, r * 2, r * 2);
+                    gc.setFill(Color.BLACK);
+                    gc.setFont(Font.font("Arial", FontWeight.BOLD, tileSize * 0.45));
+                    gc.setTextAlign(TextAlignment.CENTER);
+                    gc.fillText("⚡", px + cx, py + cx + tileSize * 0.15);
+                }
+                case EXTRA_HEART -> {
+                    // Cœur : fond rose
+                    gc.setFill(Color.HOTPINK);
+                    gc.fillOval(px + cx - r, py + cx - r, r * 2, r * 2);
+                    gc.setFill(Color.WHITE);
+                    gc.setFont(Font.font("Arial", FontWeight.BOLD, tileSize * 0.45));
+                    gc.setTextAlign(TextAlignment.CENTER);
+                    gc.fillText("♥", px + cx, py + cx + tileSize * 0.15);
+                }
+                case STAR -> {
+                    // Étoile : fond bleu ciel
+                    gc.setFill(Color.DEEPSKYBLUE);
+                    gc.fillOval(px + cx - r, py + cx - r, r * 2, r * 2);
+                    gc.setFill(Color.WHITE);
+                    gc.setFont(Font.font("Arial", FontWeight.BOLD, tileSize * 0.45));
+                    gc.setTextAlign(TextAlignment.CENTER);
+                    gc.fillText("★", px + cx, py + cx + tileSize * 0.15);
+                }
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Bombe nucléaire — aspect au sol
+    // -----------------------------------------------------------------------
+
+    private void drawNuclearBombIdle(GraphicsContext gc, NuclearBomb nuke, long nowMs) {
+        if (nuke == null || nuke.hasExploded()) return;
+        double px = nuke.getX() * tileSize;
+        double py = nuke.getY() * tileSize;
+        double cx = tileSize * 0.5;
+        double r  = tileSize * 0.4;
+
+        // Clignoter en rouge si activée
+        Color col = Color.DARKORANGE;
+        if (nuke.isActivated()) {
+            long rem = nuke.getCountdownRemainingMs(nowMs);
+            boolean redFrame = (nowMs / Math.max(50, rem / 10)) % 2 == 0;
+            col = redFrame ? Color.RED : Color.ORANGERED;
+        }
+
+        gc.setFill(col);
+        gc.fillOval(px + cx - r, py + cx - r, r * 2, r * 2);
+        gc.setFill(Color.BLACK);
+        gc.setFont(Font.font("Arial", FontWeight.BOLD, tileSize * 0.45));
+        gc.setTextAlign(TextAlignment.CENTER);
+        gc.fillText("☢", px + cx, py + cx + tileSize * 0.15);
+    }
+
+    // -----------------------------------------------------------------------
+    // Compte à rebours nucléaire (HUD en haut au centre)
+    // -----------------------------------------------------------------------
+
+    private void drawNuclearCountdown(GraphicsContext gc, NuclearBomb nuke, long nowMs) {
+        if (nuke == null || !nuke.isActivated() || nuke.hasExploded()) return;
+
+        long remainMs = nuke.getCountdownRemainingMs(nowMs);
+        double seconds = remainMs / 1000.0;
+
+        // Clignoter le fond quand < 2 s
+        boolean urgent = remainMs < 2_000L && (nowMs / 200) % 2 == 0;
+        Color bgColor = urgent ? Color.rgb(200, 0, 0, 0.85) : Color.rgb(30, 30, 30, 0.80);
+
+        int barW = 260, barH = 34;
+        int bx = (canvasWidth() - barW) / 2;
+        int by = 6;
+
+        gc.setFill(bgColor);
+        gc.fillRoundRect(bx, by, barW, barH, 10, 10);
+
+        gc.setFill(Color.WHITE);
+        gc.setFont(Font.font("Arial", FontWeight.BOLD, 15));
+        gc.setTextAlign(TextAlignment.CENTER);
+        gc.fillText(String.format("☢ DANGER — %.1f s ☢", seconds),
+                    canvasWidth() / 2.0, by + 22);
     }
 
     // -----------------------------------------------------------------------
@@ -163,10 +300,27 @@ public class GameRenderer {
                     else              drawDeathCross(gc, vx, vy);
                     continue;
                 }
+
+                // Clignotement pendant l'invincibilité
+                if (!pv.isVisibleThisFrame(nowMs)) continue;
+
+                // Halo doré si étoile active
+                if (p.isInvincible() && !pv.wasDamagedThisTick()) {
+                    gc.setFill(Color.rgb(255, 215, 0, 0.30));
+                    gc.fillOval(vx - 2, vy - 2, tileSize + 4, tileSize + 4);
+                }
+
                 Image img = pv.isWalking()
                     ? sprites.getCharacterWalking(pv.getCharId(), pv.getLastDir(), pv.getSpriteFrame())
                     : sprites.getCharacterWalking(pv.getCharId(), pv.getLastDir(), 0);
                 if (img != null) drawSprite(gc, img, vx, vy);
+
+                // Halo bleu si boost de vitesse
+                if (p.isSpeedBoosted()) {
+                    gc.setStroke(Color.rgb(0, 200, 255, 0.60));
+                    gc.setLineWidth(2);
+                    gc.strokeOval(vx + 1, vy + 1, tileSize - 2, tileSize - 2);
+                }
             } else {
                 // Fallback si Player brut (mode test sans View)
                 if (!p.isAlive()) {
@@ -182,7 +336,6 @@ public class GameRenderer {
     private void drawDeathCross(GraphicsContext gc, double px, double py) {
         gc.setStroke(Color.RED);
         gc.setLineWidth(3);
-        // Marge dynamique pour que cela s'adapte à la taille de la case
         double margin = Math.max(2, tileSize * 0.15);
         gc.strokeLine(px + margin, py + margin, px + tileSize - margin, py + tileSize - margin);
         gc.strokeLine(px + tileSize - margin, py + margin, px + margin, py + tileSize - margin);
@@ -241,6 +394,26 @@ public class GameRenderer {
                 gc.drawImage(sprites.getBomb(0), bx, top, ICON, ICON);
                 bx += ICON + ICON_GAP;
             }
+        }
+
+        // --- Icônes de buff actifs (milieu haut) ---
+        drawActiveBuffs(gc, p, top);
+    }
+
+    private void drawActiveBuffs(GraphicsContext gc, Player p, int top) {
+        double cy = top + ICON * 0.75;
+        double bx = canvasWidth() / 2.0 - ICON;
+        gc.setFont(Font.font("Arial", FontWeight.BOLD, 22));
+        gc.setTextAlign(TextAlignment.CENTER);
+
+        if (p.isSpeedBoosted()) {
+            gc.setFill(Color.GOLD);
+            gc.fillText("⚡", bx, cy);
+            bx += ICON + 4;
+        }
+        if (p.isInvincible()) {
+            gc.setFill(Color.DEEPSKYBLUE);
+            gc.fillText("★", bx, cy);
         }
     }
 
