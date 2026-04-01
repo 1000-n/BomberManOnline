@@ -18,6 +18,12 @@ public class MazeFactory {
             case RANDOM_MERGE:
                 generator = new RandomMergeMazeGenerator();
                 break;
+            case PRIM:
+                generator = new PrimMazeGenerator();
+                break;
+            case RECURSIVE_DIVISION:
+                generator = new RecursiveDivisionMazeGenerator();
+                break;
             default:
                 throw new IllegalArgumentException("Algorithme de génération inconnu : " + algo);
         }

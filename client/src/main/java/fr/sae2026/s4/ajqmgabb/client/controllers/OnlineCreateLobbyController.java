@@ -49,6 +49,8 @@ public class OnlineCreateLobbyController implements NetworkObserver {
                 return switch (a) {
                     case DFS          -> "Serpent - Exploration (DFS)";
                     case RANDOM_MERGE -> "Blocs - Fusion aléatoire (Kruskal)";
+                    case PRIM               -> "Étoilé - Frontière (Prim)";
+                    case RECURSIVE_DIVISION -> "Salles - Division récursive";
                 };
             }
             @Override public GenerationAlgorithm fromString(String s) { return null; }
