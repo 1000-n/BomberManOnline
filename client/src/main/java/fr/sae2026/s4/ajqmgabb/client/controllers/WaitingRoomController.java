@@ -13,13 +13,19 @@ import fr.sae2026.s4.ajqmgabb.common.network.Message;
 import fr.sae2026.s4.ajqmgabb.common.network.PlayerReadyMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.RequestLobbyStateMessage;
 
+import fr.sae2026.s4.ajqmgabb.client.sprite.SpriteLoader;
+
 import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.HBox;
 
 import java.io.IOException;
 
@@ -32,6 +38,7 @@ public class WaitingRoomController implements NetworkObserver {
     @FXML private TextField chatInput;
     @FXML private Button   readyButton;
 
+    private final SpriteLoader sprites = new SpriteLoader();
     private boolean isReady = false;
     private static LobbyUpdateMessage initialData;
     public static void setInitialData(LobbyUpdateMessage msg) {
@@ -46,6 +53,26 @@ public class WaitingRoomController implements NetworkObserver {
         if (countdownLabel != null) countdownLabel.setText("");
         isReady = false;
         readyButton.setStyle("");
+        playerListView.setCellFactory(lv -> new ListCell<>() {
+            private final ImageView icon  = new ImageView();
+            private final Label     label = new Label();
+            private final HBox      box   = new HBox(8, icon, label);
+            {
+                box.setAlignment(Pos.CENTER_LEFT);
+                icon.setFitWidth(32);
+                icon.setFitHeight(32);
+                icon.setPreserveRatio(true);
+            }
+
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) { setGraphic(null); return; }
+                icon.setImage(sprites.getCharacterIdle(getIndex()));
+                label.setText(item);
+                setGraphic(box);
+            }
+        });
         NetworkManager.getInstance().addObserver(this);
         if (initialData != null) {
             updateLobbyUI(initialData);

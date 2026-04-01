@@ -5,6 +5,7 @@ import fr.sae2026.s4.ajqmgabb.client.controllers.GameOverController;
 import fr.sae2026.s4.ajqmgabb.client.game.GameLoop;
 import fr.sae2026.s4.ajqmgabb.client.game.GameLoopFactory;
 import fr.sae2026.s4.ajqmgabb.common.network.GameInitMessage;
+import fr.sae2026.s4.ajqmgabb.common.utils.logger.Logger;
 
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -48,7 +49,9 @@ public class App extends Application {
     public void start(Stage stage) throws Exception {
         instance  = this;
         mainStage = stage;
-        scene = new Scene(loadFXML("MainMenu"), 610, 730);
+        // Pré-chargement de tous les sons dès le lancement (évite tout freeze en jeu)
+        new Thread(() -> AudioManager.getInstance(), "audio-preload").start();
+        scene = new Scene(loadFXML("MainMenu"), 600, 400);
         stage.setTitle("Bomberman - Launcher");
         stage.setScene(scene);
         stage.setResizable(false);
@@ -137,7 +140,7 @@ public class App extends Application {
                 mainStage.setWidth(600);
                 mainStage.setHeight(400);
             } catch (IOException e) {
-                e.printStackTrace();
+                Logger.getInstance().error("Impossible de charger GameOver.fxml : " + e.getMessage());
             }
         });
         AudioManager.getInstance().pause();
@@ -149,6 +152,7 @@ public class App extends Application {
 
     private static void switchLoop(GameLoop newLoop) {
         if (currentLoop != null) currentLoop.stop();
+        AudioManager.getInstance().stopWin(); // coupe la victoire si on relance
         currentLoop = newLoop;
         currentLoop.start();
     }

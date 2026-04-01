@@ -71,6 +71,8 @@ public class OnlineGameLoop extends GameLoop {
         input.attach(App.getScene());
         gameController = new GameController(localPlayerId, playerViews, bombs, explosions, maze);
         NetworkManager.getInstance().addObserver(gameController);
+        NetworkManager.getInstance().addUdpObserver(gameController);
+        NetworkManager.getInstance().startUdp(localPlayerId);
     }
 
     @Override
@@ -94,7 +96,9 @@ public class OnlineGameLoop extends GameLoop {
         input.detach(App.getScene());
         if (gameController != null) {
             NetworkManager.getInstance().removeObserver(gameController);
+            NetworkManager.getInstance().removeUdpObserver(gameController);
             gameController = null;
         }
+        NetworkManager.getInstance().stopUdp();
     }
 }

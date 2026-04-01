@@ -9,6 +9,7 @@ import fr.sae2026.s4.ajqmgabb.common.network.*;
 import fr.sae2026.s4.ajqmgabb.common.utils.logger.Logger;
 import fr.sae2026.s4.ajqmgabb.server.lobby.Lobby;
 import fr.sae2026.s4.ajqmgabb.server.network.ClientHandler;
+import fr.sae2026.s4.ajqmgabb.server.network.UdpGameBroadcaster;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -45,26 +46,38 @@ public class GameSession extends Thread {
     private final Set<Integer>    reportedDeaths   = new HashSet<>();
     private final Map<Integer, String> aiNames;
 
-    private int bombIdCounter = 0;
+    private int  bombIdCounter = 0;
+    private long frameNumber   = 0;
 
-    //Constructeur sans IA
+    private final UdpGameBroadcaster udpBroadcaster; // nullable — null = pas d'UDP
+
+    //Constructeur sans IA (sans UDP)
     public GameSession(Lobby lobby, Maze maze, List<Player> players,
                        Map<Integer, ClientHandler> clientById) {
-        this(lobby, maze, players, clientById, List.of());
+        this(lobby, maze, players, clientById, List.of(), null);
     }
 
-    //Constructeur avec IA
+    //Constructeur avec IA (sans UDP)
     public GameSession(Lobby lobby, Maze maze, List<Player> players,
                        Map<Integer, ClientHandler> clientById,
                        List<AIPlayer> aiPlayers) {
+        this(lobby, maze, players, clientById, aiPlayers, null);
+    }
+
+    //Constructeur principal (avec UDP)
+    public GameSession(Lobby lobby, Maze maze, List<Player> players,
+                       Map<Integer, ClientHandler> clientById,
+                       List<AIPlayer> aiPlayers,
+                       UdpGameBroadcaster udpBroadcaster) {
         super("game-" + lobby.getId());
         setDaemon(true);
-        this.lobby      = lobby;
-        this.maze       = maze;
-        this.players    = players;
-        this.clientById = clientById;
-        this.aiPlayers  = aiPlayers;
-        this.aiNames    = aiPlayers.stream()
+        this.lobby          = lobby;
+        this.maze           = maze;
+        this.players        = players;
+        this.clientById     = clientById;
+        this.aiPlayers      = aiPlayers;
+        this.udpBroadcaster = udpBroadcaster;
+        this.aiNames        = aiPlayers.stream()
                 .collect(Collectors.toMap(
                         ai -> ai.getPlayer().getId(),
                         ai -> ai.getPlayer().getId() + "-IA"
@@ -123,6 +136,7 @@ public class GameSession extends Thread {
         updateBombs(nowMs);
         activeExplosions.removeIf(e -> !e.isActive(nowMs));
         lobby.broadcast(buildGameStateMessage(nowMs));
+        if (udpBroadcaster != null) udpBroadcaster.broadcast(frameNumber++, players);
     }
 
     private void processInputs(long nowMs) {

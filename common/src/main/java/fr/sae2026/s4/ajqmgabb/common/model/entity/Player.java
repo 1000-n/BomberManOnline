@@ -13,16 +13,24 @@ public class Player {
     public static final int  DEFAULT_BOMB_RANGE   = 2;
     public static final long DEFAULT_RECHARGE_MS  = 1000L;
 
+    /** Durée de l'invincibilité accordée après avoir encaissé un coup (1,5 s). */
+    private static final long IFRAMES_MS = 1_500L;
+
     private final int id;
     private int hp;
     private final int maxHp;
     private int x;
     private int y;
-    private final int maxBombs;
+    private int maxBombs;       // non-final : peut augmenter via kill reward
     private int availableBombs;
     private final int bombRange;
     private final long bombRechargeMs;
     private final List<Long> rechargeQueue = new ArrayList<>();
+
+    /** Timestamp (ms) jusqu'auquel le joueur est invincible (iframes + étoile). */
+    private long invincibleUntilMs = 0L;
+    /** Timestamp (ms) jusqu'auquel le joueur bénéficie du boost de vitesse. */
+    private long speedBoostUntilMs = 0L;
 
     public Player(int id, int x, int y) {
         this(id, x, y, DEFAULT_MAX_HP, DEFAULT_MAX_BOMBS, DEFAULT_BOMB_RANGE, DEFAULT_RECHARGE_MS);
@@ -78,7 +86,54 @@ public class Player {
         rechargeQueue.add(nowMs + bombRechargeMs);
     }
 
-    public void takeDamage(int amount) { hp = Math.max(0, hp - amount); }
+    /**
+     * Inflige des dégâts. Sans effet si le joueur est invincible.
+     * Si le joueur survit, accorde 1,5 s d'iframes automatiques.
+     *
+     * Utilise System.nanoTime()/1_000_000 pour être cohérent avec
+     * l'AnimationTimer qui fournit nowMs = nanoTime/1_000_000.
+     */
+    public void takeDamage(int amount) {
+        long nowMs = System.nanoTime() / 1_000_000;
+        if (nowMs < invincibleUntilMs) return; // iframes ou étoile — ignorer
+        hp = Math.max(0, hp - amount);
+        if (hp > 0) {
+            invincibleUntilMs = nowMs + IFRAMES_MS;
+        }
+    }
+
+    /** Regagne des PV, plafonné au max. */
+    public void gainHp(int amount) {
+        hp = Math.min(maxHp, hp + amount);
+    }
+
+    /**
+     * Récompense de kill : le joueur gagne un emplacement de bombe supplémentaire.
+     * Appelé par Bomb.explode() quand un adversaire meurt sous sa bombe.
+     */
+    public void addBombSlot() {
+        maxBombs++;
+        availableBombs++;
+    }
+
+    /** Active le boost de vitesse jusqu'à {@code untilMs}. */
+    public void activateSpeedBoost(long untilMs) {
+        speedBoostUntilMs = Math.max(speedBoostUntilMs, untilMs);
+    }
+
+    /** Active l'invincibilité (étoile) jusqu'à {@code untilMs}. */
+    public void activateStar(long untilMs) {
+        invincibleUntilMs = Math.max(invincibleUntilMs, untilMs);
+    }
+
+    public boolean isInvincible() {
+        return System.nanoTime() / 1_000_000 < invincibleUntilMs;
+    }
+
+    public boolean isSpeedBoosted() {
+        return System.nanoTime() / 1_000_000 < speedBoostUntilMs;
+    }
+
     public boolean isAlive() { return hp > 0; }
 
     /**
