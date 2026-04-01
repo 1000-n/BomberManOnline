@@ -51,12 +51,13 @@ public class App extends Application {
         mainStage = stage;
         // Pré-chargement de tous les sons dès le lancement (évite tout freeze en jeu)
         new Thread(() -> AudioManager.getInstance(), "audio-preload").start();
-        scene = new Scene(loadFXML("MainMenu"), 600, 400);
+        scene = new Scene(loadFXML("MainMenu"), 610, 730);
         stage.setTitle("Bomberman - Launcher");
         stage.setScene(scene);
         stage.setResizable(false);
         stage.setOnCloseRequest(e -> AudioManager.getInstance().stop());
         stage.show();
+        resizeStage(610, 730);
     }
 
     // -----------------------------------------------------------------------
@@ -65,8 +66,12 @@ public class App extends Application {
 
     public static void setRoot(String fxml) throws IOException {
         scene.setRoot(loadFXML(fxml));
-        mainStage.setWidth(600);
-        mainStage.setHeight(400);
+        if ("MainMenu".equals(fxml)) {
+            resizeStage(610, 730);
+        } else {
+            mainStage.setWidth(600);
+            mainStage.setHeight(400);
+        }
     }
 
     /** Remplace la racine de la scène par un nœud JavaFX (mode jeu). */

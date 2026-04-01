@@ -1,0 +1,335 @@
+/* ================================================================
+   Bomberman — Global UI Theme  (dark / modern)
+   ================================================================ */
+
+/* ── Root ─────────────────────────────────────────────────────── */
+.root {
+    -fx-background-color: #0d0d1a;
+    -fx-font-family: "Segoe UI", "Arial", sans-serif;
+    -fx-font-size: 13px;
+}
+
+/* ── Labels ───────────────────────────────────────────────────── */
+.label {
+    -fx-text-fill: #b8b8d4;
+}
+
+.lbl-title {
+    -fx-font-size: 32px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f0f0ff;
+    -fx-effect: dropshadow(gaussian, #8888ff44, 20, 0.3, 0, 0);
+}
+
+/* Titre principal du MainMenu (sur fond vidéo) */
+.lbl-title-main {
+    -fx-font-size: 46px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #ffffff;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.95), 16, 0.6, 0, 2),
+                dropshadow(gaussian, rgba(80,80,255,0.5), 30, 0.3, 0, 0);
+}
+
+/* Sous-titre principal du MainMenu (sur fond vidéo) */
+.lbl-subtitle-main {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: rgba(200,200,255,0.85);
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.9), 8, 0.5, 0, 1);
+    -fx-letter-spacing: 2;
+}
+
+.lbl-subtitle {
+    -fx-font-size: 12px;
+    -fx-text-fill: #4c4c88;
+}
+
+.lbl-section {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #c8c8e8;
+}
+
+.lbl-field {
+    -fx-text-fill: #7878a8;
+}
+
+.lbl-countdown {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #e04060;
+}
+
+/* ── Buttons — base ───────────────────────────────────────────── */
+.button {
+    -fx-background-color: #1c1c38;
+    -fx-text-fill: #a8a8c8;
+    -fx-border-color: #2a2a52;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 9 20 9 20;
+    -fx-cursor: hand;
+    -fx-font-size: 13px;
+}
+
+.button:hover {
+    -fx-background-color: #24244a;
+    -fx-border-color: #4444aa;
+    -fx-text-fill: #dcdcff;
+}
+
+.button:pressed {
+    -fx-background-color: #131330;
+}
+
+.button:focused {
+    -fx-border-color: #6666cc;
+}
+
+.button:disabled {
+    -fx-opacity: 0.4;
+}
+
+/* ── Button variants ──────────────────────────────────────────── */
+.btn-primary {
+    -fx-background-color: #b01e3c;
+    -fx-text-fill: white;
+    -fx-border-color: transparent;
+    -fx-font-weight: bold;
+}
+.btn-primary:hover {
+    -fx-background-color: #d42850;
+    -fx-border-color: transparent;
+}
+.btn-primary:pressed {
+    -fx-background-color: #8a162e;
+}
+
+.btn-success {
+    -fx-background-color: #187040;
+    -fx-text-fill: white;
+    -fx-border-color: transparent;
+    -fx-font-weight: bold;
+}
+.btn-success:hover {
+    -fx-background-color: #1f9052;
+    -fx-border-color: transparent;
+}
+.btn-success:pressed {
+    -fx-background-color: #125030;
+}
+
+.btn-info {
+    -fx-background-color: #145898;
+    -fx-text-fill: white;
+    -fx-border-color: transparent;
+    -fx-font-weight: bold;
+}
+.btn-info:hover {
+    -fx-background-color: #1a72c0;
+    -fx-border-color: transparent;
+}
+.btn-info:pressed {
+    -fx-background-color: #0e4070;
+}
+
+/* ── Text inputs ──────────────────────────────────────────────── */
+.text-field {
+    -fx-background-color: #0f0f26;
+    -fx-border-color: #2a2a52;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-text-fill: #d8d8f4;
+    -fx-prompt-text-fill: #38386a;
+    -fx-padding: 7 12 7 12;
+}
+.text-field:focused {
+    -fx-border-color: #5050cc;
+    -fx-background-color: #131330;
+}
+
+/* ── Text Area ────────────────────────────────────────────────── */
+.text-area {
+    -fx-background-color: #0f0f26;
+    -fx-border-color: #2a2a52;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-text-fill: #c0c0dc;
+}
+.text-area .content {
+    -fx-background-color: #0f0f26;
+}
+.text-area:focused {
+    -fx-border-color: #5050cc;
+}
+
+/* ── ListView ─────────────────────────────────────────────────── */
+.list-view {
+    -fx-background-color: #0f0f26;
+    -fx-border-color: #2a2a52;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 2;
+}
+.list-view .placeholder .label {
+    -fx-text-fill: #303060;
+}
+
+.list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #b0b0cc;
+    -fx-padding: 9 14 9 14;
+}
+.list-cell:odd {
+    -fx-background-color: #0c0c20;
+}
+.list-cell:hover {
+    -fx-background-color: #1a1a38;
+    -fx-text-fill: #e0e0ff;
+}
+.list-cell:selected {
+    -fx-background-color: #262655;
+    -fx-text-fill: #ffffff;
+}
+.list-cell:selected:hover {
+    -fx-background-color: #303066;
+}
+
+/* ── ComboBox ─────────────────────────────────────────────────── */
+.combo-box-base {
+    -fx-background-color: #0f0f26;
+    -fx-border-color: #2a2a52;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+}
+.combo-box-base:focused {
+    -fx-border-color: #5050cc;
+}
+.combo-box-base .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #c0c0dc;
+    -fx-padding: 6 10 6 10;
+    -fx-border-width: 0;
+}
+.combo-box-base .arrow-button {
+    -fx-background-color: transparent;
+}
+.combo-box-base .arrow {
+    -fx-background-color: #5050a0;
+}
+.combo-box-popup .list-view {
+    -fx-background-color: #18182e;
+    -fx-border-color: #2a2a52;
+    -fx-effect: dropshadow(gaussian, #000000aa, 14, 0, 0, 4);
+}
+.combo-box-popup .list-cell {
+    -fx-background-color: #18182e;
+    -fx-text-fill: #c0c0dc;
+    -fx-padding: 8 14 8 14;
+    -fx-border-width: 0;
+}
+.combo-box-popup .list-cell:hover {
+    -fx-background-color: #24244a;
+    -fx-text-fill: #ffffff;
+}
+.combo-box-popup .list-cell:selected {
+    -fx-background-color: #262655;
+    -fx-text-fill: #ffffff;
+}
+
+/* ── Spinner ──────────────────────────────────────────────────── */
+.spinner {
+    -fx-background-color: #0f0f26;
+    -fx-border-color: #2a2a52;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+}
+.spinner .text-field {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-text-fill: #d8d8f4;
+    -fx-padding: 5 8 5 8;
+}
+.spinner .increment-arrow-button,
+.spinner .decrement-arrow-button {
+    -fx-background-color: #1a1a38;
+}
+.spinner .increment-arrow-button:hover,
+.spinner .decrement-arrow-button:hover {
+    -fx-background-color: #24244a;
+}
+.spinner .increment-arrow,
+.spinner .decrement-arrow {
+    -fx-background-color: #6868a8;
+}
+
+/* ── ScrollBar ────────────────────────────────────────────────── */
+.scroll-bar {
+    -fx-background-color: transparent;
+}
+.scroll-bar .thumb {
+    -fx-background-color: #28285a;
+    -fx-background-radius: 3;
+}
+.scroll-bar .thumb:hover {
+    -fx-background-color: #3c3c88;
+}
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.scroll-bar .increment-arrow,
+.scroll-bar .decrement-arrow {
+    -fx-shape: " ";
+    -fx-padding: 0;
+}
+
+/* ── Separator ────────────────────────────────────────────────── */
+.separator *.line {
+    -fx-border-fill: #1e1e40;
+    -fx-border-width: 1;
+}
+
+/* ── MainMenu overlays ────────────────────────────────────────── */
+.vignette-overlay {
+    -fx-background-color:
+        linear-gradient(from 0% 0% to 0% 30%, #050512dd, transparent),
+        linear-gradient(from 0% 70% to 0% 100%, transparent, #050512dd);
+}
+
+.menu-card {
+    -fx-background-color: #05051288;
+    -fx-background-radius: 14;
+    -fx-border-color: #5050b455;
+    -fx-border-width: 1;
+    -fx-border-radius: 14;
+    -fx-effect: dropshadow(gaussian, #000000bb, 24, 0, 0, 6);
+}
+
+/* ── Layout helpers ───────────────────────────────────────────── */
+.header-bar {
+    -fx-background-color: #0c0c20;
+    -fx-border-color: transparent transparent #1e1e40 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.footer-bar {
+    -fx-background-color: #0c0c20;
+    -fx-border-color: #1e1e40 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.side-panel {
+    -fx-background-color: #111124;
+    -fx-border-color: #1e1e40;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+}
