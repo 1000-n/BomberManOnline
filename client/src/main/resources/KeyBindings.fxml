@@ -1,67 +1,86 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
-<?import javafx.scene.layout.VBox?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.GridPane?>
-<?import javafx.scene.layout.ColumnConstraints?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.Button?>
 <?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
 
-<VBox alignment="CENTER" spacing="20.0" onKeyPressed="#onKeyPressed"
+<VBox stylesheets="@styles.css"
+      prefWidth="500" prefHeight="480"
+      onKeyPressed="#onKeyPressed" focusTraversable="true"
       xmlns="http://javafx.com/javafx/17"
       xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="fr.sae2026.s4.ajqmgabb.client.controllers.KeyBindingsController"
-      focusTraversable="true"
-      style="-fx-padding: 30;">
+      fx:controller="fr.sae2026.s4.ajqmgabb.client.controllers.KeyBindingsController">
 
-    <Label text="Configuration des touches"
-           style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
+    <!-- Header -->
+    <HBox styleClass="header-bar" alignment="CENTER_LEFT" prefHeight="44">
+        <padding><Insets left="14"/></padding>
+        <Label text="Configuration des touches" styleClass="lbl-section"/>
+    </HBox>
 
-    <Label text="Cliquez sur une touche pour la reconfigurer. Échap pour annuler."
-           style="-fx-font-size: 11px; -fx-text-fill: #888;"/>
+    <!-- Hint -->
+    <Label text="Cliquez sur un bouton puis appuyez sur la touche souhaitée  ·  Échap pour annuler"
+           styleClass="lbl-subtitle" maxWidth="Infinity" alignment="CENTER">
+        <padding><Insets top="16" bottom="8"/></padding>
+    </Label>
 
-    <GridPane hgap="16" vgap="10" alignment="CENTER">
-        <columnConstraints>
-            <ColumnConstraints minWidth="140" halignment="RIGHT"/>
-            <ColumnConstraints minWidth="160" halignment="LEFT"/>
-        </columnConstraints>
+    <!-- Grille des bindings -->
+    <VBox VBox.vgrow="ALWAYS" alignment="CENTER">
+        <GridPane hgap="20" vgap="14" alignment="CENTER">
+            <columnConstraints>
+                <ColumnConstraints minWidth="140" halignment="RIGHT"/>
+                <ColumnConstraints minWidth="160" halignment="LEFT"/>
+            </columnConstraints>
 
-        <!-- Haut -->
-        <Label text="Haut :" GridPane.rowIndex="0" GridPane.columnIndex="0"
-               style="-fx-font-size: 14px;"/>
-        <Button fx:id="btnUp" onAction="#startListenUp"
-                prefWidth="150" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+            <Label text="Haut" styleClass="lbl-field"
+                   GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+            <Button fx:id="btnUp" onAction="#startListenUp"
+                    prefWidth="150" prefHeight="34"
+                    GridPane.rowIndex="0" GridPane.columnIndex="1"/>
 
-        <!-- Bas -->
-        <Label text="Bas :" GridPane.rowIndex="1" GridPane.columnIndex="0"
-               style="-fx-font-size: 14px;"/>
-        <Button fx:id="btnDown" onAction="#startListenDown"
-                prefWidth="150" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+            <Label text="Bas" styleClass="lbl-field"
+                   GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+            <Button fx:id="btnDown" onAction="#startListenDown"
+                    prefWidth="150" prefHeight="34"
+                    GridPane.rowIndex="1" GridPane.columnIndex="1"/>
 
-        <!-- Gauche -->
-        <Label text="Gauche :" GridPane.rowIndex="2" GridPane.columnIndex="0"
-               style="-fx-font-size: 14px;"/>
-        <Button fx:id="btnLeft" onAction="#startListenLeft"
-                prefWidth="150" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+            <Label text="Gauche" styleClass="lbl-field"
+                   GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+            <Button fx:id="btnLeft" onAction="#startListenLeft"
+                    prefWidth="150" prefHeight="34"
+                    GridPane.rowIndex="2" GridPane.columnIndex="1"/>
 
-        <!-- Droite -->
-        <Label text="Droite :" GridPane.rowIndex="3" GridPane.columnIndex="0"
-               style="-fx-font-size: 14px;"/>
-        <Button fx:id="btnRight" onAction="#startListenRight"
-                prefWidth="150" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+            <Label text="Droite" styleClass="lbl-field"
+                   GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+            <Button fx:id="btnRight" onAction="#startListenRight"
+                    prefWidth="150" prefHeight="34"
+                    GridPane.rowIndex="3" GridPane.columnIndex="1"/>
 
-        <!-- Bombe -->
-        <Label text="Bombe :" GridPane.rowIndex="4" GridPane.columnIndex="0"
-               style="-fx-font-size: 14px;"/>
-        <Button fx:id="btnBomb" onAction="#startListenBomb"
-                prefWidth="150" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
-    </GridPane>
+            <Label text="Bombe" styleClass="lbl-field"
+                   GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+            <Button fx:id="btnBomb" onAction="#startListenBomb"
+                    prefWidth="150" prefHeight="34"
+                    GridPane.rowIndex="4" GridPane.columnIndex="1"/>
 
-    <HBox spacing="12" alignment="CENTER">
-        <Button text="Réinitialiser" onAction="#resetDefaults" prefWidth="130"
-                style="-fx-background-color: #cc4444; -fx-text-fill: white;"/>
-        <Button text="Retour" onAction="#goBack" prefWidth="130"/>
+            <Label text="Chat" styleClass="lbl-field"
+                   GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+            <Button fx:id="btnChat" onAction="#startListenChat"
+                    prefWidth="150" prefHeight="34"
+                    GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+        </GridPane>
+    </VBox>
+
+    <!-- Footer -->
+    <HBox styleClass="footer-bar" alignment="CENTER_RIGHT" spacing="10" prefHeight="54">
+        <padding><Insets left="14" right="14"/></padding>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button text="Réinitialiser" onAction="#resetDefaults"
+                prefWidth="140" prefHeight="34" styleClass="btn-primary"/>
+        <Button text="Retour" onAction="#goBack"
+                prefWidth="120" prefHeight="34"/>
     </HBox>
 
 </VBox>
