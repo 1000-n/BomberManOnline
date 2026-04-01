@@ -21,7 +21,7 @@ public class BombermanServer {
     private final int                 port;
     private ServerSocket              serverSocket;
     private final List<ClientHandler> clients        = Collections.synchronizedList(new ArrayList<>());
-    private final LobbyManager        lobbyManager   = new LobbyManager();
+    private final LobbyManager        lobbyManager   = new LobbyManager(this);
     private final UdpGameBroadcaster  udpBroadcaster;
     private volatile boolean          isRunning      = true;
 

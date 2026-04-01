@@ -73,7 +73,7 @@ public class TestGameSession {
         AtomicBoolean gameEnded = new AtomicBoolean(false);
         long startTimeMs        = System.currentTimeMillis();
 
-        Lobby lobby = new Lobby("test-id", "Partie IA") {
+        Lobby lobby = new Lobby("test-id", "Partie IA", null) {
             @Override
             public void broadcast(Message msg) {
                 switch (msg.getType()) {

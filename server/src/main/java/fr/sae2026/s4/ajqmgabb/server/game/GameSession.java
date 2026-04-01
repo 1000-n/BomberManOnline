@@ -300,16 +300,13 @@ public class GameSession extends Thread {
 
     private void endGame() {
         Player winner = players.stream().filter(Player::isAlive).findFirst().orElse(null);
-        int    id     = winner != null ? winner.getId()         : -1;
+        int    id     = winner != null ? winner.getId()             : -1;
         String pseudo = winner != null ? clientPseudo(winner.getId()) : "Match nul";
         lobby.broadcast(new GameOverMessage(id, pseudo));
         Logger.getInstance().info("Vainqueur : " + pseudo);
 
-        // Remet le salon en WAITING et notifie les membres + tous les clients hors-lobby
-        lobby.resetAfterGame();
-        if (!clientById.isEmpty()) {
-            clientById.values().iterator().next().getServer().broadcastLobbyList();
-        }
+        // Délègue la remise à zéro et les diffusions à l'état InGameState
+        lobby.onGameEnd();
     }
 
     // -----------------------------------------------------------------------
