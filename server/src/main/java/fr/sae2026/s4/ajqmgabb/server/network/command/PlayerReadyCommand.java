@@ -5,7 +5,6 @@ import fr.sae2026.s4.ajqmgabb.common.model.ai.AggressiveStrategy;
 import fr.sae2026.s4.ajqmgabb.common.model.ai.MixedStrategy;
 import fr.sae2026.s4.ajqmgabb.common.model.ai.SurvivalStrategy;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
-import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.DFSMazeGenerator;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Cell;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.GenerationAlgorithm;
@@ -68,11 +67,11 @@ public class PlayerReadyCommand implements MessageCommand {
             lobby.setState(LobbyState.STARTING);
             Logger.getInstance().info(
                 "Tous prêts dans « " + lobby.getName() + " » — compte à rebours de " + COUNTDOWN_SECS + " s");
-            startCountdown(lobby);
+            startCountdown(lobby, sender.getServer());
         }
     }
 
-    private void startCountdown(Lobby lobby) {
+    private void startCountdown(Lobby lobby, fr.sae2026.s4.ajqmgabb.server.network.BombermanServer server) {
         Thread t = new Thread(() -> {
             try {
                 for (int i = COUNTDOWN_SECS; i >= 1; i--) {
@@ -82,7 +81,7 @@ public class PlayerReadyCommand implements MessageCommand {
                 // Vérification de dernière chance (déconnexion en toute fin de countdown)
                 if (lobby.getState() == LobbyState.STARTING) {
                     Logger.getInstance().info("Lancement de la partie dans « " + lobby.getName() + " »");
-                    sendGameInit(lobby);
+                    sendGameInit(lobby, server);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -95,7 +94,7 @@ public class PlayerReadyCommand implements MessageCommand {
         t.start();
     }
 
-    private void sendGameInit(Lobby lobby) {
+    private void sendGameInit(Lobby lobby, fr.sae2026.s4.ajqmgabb.server.network.BombermanServer server) {
         List<ClientHandler> handlers    = lobby.getPlayers();
         int                 totalPlayers = handlers.size() + lobby.getAiCount();
         Maze maze = MazeFactory.createMaze(lobby.getWidth(), lobby.getHeight(), totalPlayers, ALGO);
@@ -143,7 +142,8 @@ public class PlayerReadyCommand implements MessageCommand {
         GameInitMessage.PlayerInfo[] allInfos = Arrays.copyOf(infos, infos.length + aiInfos.length);
         System.arraycopy(aiInfos, 0, allInfos, infos.length, aiInfos.length);
 
-        lobby.setGameSession(new GameSession(lobby, maze, players, clientById, aiPlayers));
+        lobby.setGameSession(new GameSession(lobby, maze, players, clientById, aiPlayers,
+                server.getUdpBroadcaster()));
 
         for (ClientHandler handler : handlers) {
             handler.send(new GameInitMessage(

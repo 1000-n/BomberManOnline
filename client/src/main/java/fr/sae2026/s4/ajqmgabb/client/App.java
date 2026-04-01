@@ -5,6 +5,7 @@ import fr.sae2026.s4.ajqmgabb.client.controllers.GameOverController;
 import fr.sae2026.s4.ajqmgabb.client.game.GameLoop;
 import fr.sae2026.s4.ajqmgabb.client.game.GameLoopFactory;
 import fr.sae2026.s4.ajqmgabb.common.network.GameInitMessage;
+import fr.sae2026.s4.ajqmgabb.common.utils.logger.Logger;
 
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -133,7 +134,7 @@ public class App extends Application {
                 mainStage.setWidth(600);
                 mainStage.setHeight(400);
             } catch (IOException e) {
-                e.printStackTrace();
+                Logger.getInstance().error("Impossible de charger GameOver.fxml : " + e.getMessage());
             }
         });
         AudioManager.getInstance().pause();
