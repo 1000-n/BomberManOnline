@@ -14,11 +14,14 @@ import fr.sae2026.s4.ajqmgabb.common.network.PlayerReadyMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.RequestLobbyStateMessage;
 
 import fr.sae2026.s4.ajqmgabb.client.sprite.SpriteLoader;
+import fr.sae2026.s4.ajqmgabb.client.sprite.ThemePack;
+import fr.sae2026.s4.ajqmgabb.client.sprite.ThemeRegistry;
 
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -26,6 +29,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
+import javafx.util.StringConverter;
 
 import java.io.IOException;
 
@@ -37,6 +41,7 @@ public class WaitingRoomController implements NetworkObserver {
     @FXML private TextArea chatArea;
     @FXML private TextField chatInput;
     @FXML private Button   readyButton;
+    @FXML private ComboBox<ThemePack> themeCombo;
 
     private final SpriteLoader sprites = new SpriteLoader();
     private boolean isReady = false;
@@ -73,6 +78,14 @@ public class WaitingRoomController implements NetworkObserver {
                 setGraphic(box);
             }
         });
+        // Thème graphique
+        themeCombo.getItems().addAll(ThemeRegistry.getInstance().all());
+        themeCombo.setConverter(new StringConverter<>() {
+            @Override public String toString(ThemePack t) { return t == null ? "" : t.label(); }
+            @Override public ThemePack fromString(String s) { return null; }
+        });
+        themeCombo.setValue(ThemeRegistry.getInstance().current());
+
         NetworkManager.getInstance().addObserver(this);
         if (initialData != null) {
             updateLobbyUI(initialData);
@@ -111,6 +124,9 @@ public class WaitingRoomController implements NetworkObserver {
                 System.out.println("Tous les joueurs sont prêts, la partie se lance !");
                 NetworkManager.getInstance().removeObserver(this);
                 NetworkManager.getInstance().send(new GameInitAckMessage());
+                if (themeCombo.getValue() != null) {
+                    ThemeRegistry.getInstance().select(themeCombo.getValue().id());
+                }
                 App.launchOnlineGame(msg);
             }
         });

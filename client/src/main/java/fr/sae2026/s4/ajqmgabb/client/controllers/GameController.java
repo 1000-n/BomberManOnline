@@ -141,8 +141,7 @@ public class GameController implements NetworkObserver, UdpPositionObserver {
             nuclearBomb = null;
         }
 
-        // Purger les explosions expirées
-        explosions.removeIf(e -> !e.isActive(nowMs));
+        // Les explosions expirées sont purgées dans OnlineGameLoop.onTick() avec le même nowMs que le renderer.
     }
 
     private void handleBombExplode(BombExplodeMessage bem) {
