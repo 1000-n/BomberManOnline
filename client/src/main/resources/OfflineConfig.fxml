@@ -49,6 +49,12 @@
             <Label text="Comportement de l'IA :" styleClass="lbl-field" prefWidth="170"/>
             <ComboBox fx:id="iaTypeCombo" prefWidth="220"/>
         </HBox>
+
+        <HBox alignment="CENTER_LEFT" spacing="12">
+            <Label text="Algorithme du labyrinthe :" styleClass="lbl-field" prefWidth="170"/>
+            <ComboBox fx:id="algoCombo" prefWidth="220"/>
+        </HBox>
+
     </VBox>
 
     <!-- Footer -->

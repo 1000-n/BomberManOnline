@@ -4,6 +4,7 @@ import fr.sae2026.s4.ajqmgabb.client.audio.AudioManager;
 import fr.sae2026.s4.ajqmgabb.client.controllers.GameOverController;
 import fr.sae2026.s4.ajqmgabb.client.game.GameLoop;
 import fr.sae2026.s4.ajqmgabb.client.game.GameLoopFactory;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.GenerationAlgorithm;
 import fr.sae2026.s4.ajqmgabb.common.network.GameInitMessage;
 import fr.sae2026.s4.ajqmgabb.common.utils.logger.Logger;
 
@@ -35,11 +36,12 @@ public class App extends Application {
     private static GameLoop currentLoop;
 
     // Dernière config locale — pour la fonctionnalité "Relancer"
-    private static int    lastWidth      = 15;
-    private static int    lastHeight     = 15;
-    private static int    lastHumanCount = 1;
-    private static int    lastAiCount    = 3;
-    private static String lastIaType     = "Stratège (Équilibrée)";
+    private static int                 lastWidth      = 15;
+    private static int                 lastHeight     = 15;
+    private static int                 lastHumanCount = 1;
+    private static int                 lastAiCount    = 3;
+    private static String              lastIaType     = "Stratège (Équilibrée)";
+    private static GenerationAlgorithm lastAlgo       = GenerationAlgorithm.DFS;
 
     // -----------------------------------------------------------------------
     // Cycle de vie JavaFX
@@ -106,17 +108,18 @@ public class App extends Application {
     // API statique pour les contrôleurs
     // -----------------------------------------------------------------------
 
-    public static void launchLocalGame(int width, int height, int humanCount, int aiCount, String iaType) {
+    public static void launchLocalGame(int width, int height, int humanCount, int aiCount,
+                                       String iaType, GenerationAlgorithm algo) {
         if (instance == null) return;
         lastWidth = width; lastHeight = height;
         lastHumanCount = humanCount; lastAiCount = aiCount;
-        lastIaType = iaType;
-        switchLoop(GameLoopFactory.createOffline(width, height, humanCount, aiCount, iaType));
+        lastIaType = iaType; lastAlgo = algo;
+        switchLoop(GameLoopFactory.createOffline(width, height, humanCount, aiCount, iaType, algo));
     }
 
     public static void relancerPartieLocale() {
         if (instance == null) return;
-        switchLoop(GameLoopFactory.createOffline(lastWidth, lastHeight, lastHumanCount, lastAiCount, lastIaType));
+        switchLoop(GameLoopFactory.createOffline(lastWidth, lastHeight, lastHumanCount, lastAiCount, lastIaType, lastAlgo));
     }
 
     public static void launchOnlineGame(GameInitMessage msg) {
