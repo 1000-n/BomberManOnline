@@ -35,6 +35,8 @@
                     prefWidth="240" prefHeight="44" styleClass="btn-primary"/>
             <Button text="Jouer en Ligne" onAction="#goToOnlineLobbyList"
                     prefWidth="240" prefHeight="44" styleClass="btn-info"/>
+            <Button text="Configurer les touches" onAction="#goToKeyBindings"
+                    prefWidth="240" prefHeight="36" styleClass="btn-secondary"/>
         </VBox>
     </VBox>
 
