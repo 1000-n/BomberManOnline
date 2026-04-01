@@ -17,6 +17,7 @@ public class KeyBindings {
     private KeyCode left  = KeyCode.LEFT;
     private KeyCode right = KeyCode.RIGHT;
     private KeyCode bomb  = KeyCode.SPACE;
+    private KeyCode chat  = KeyCode.T;
 
     private KeyBindings() {}
 
@@ -34,12 +35,14 @@ public class KeyBindings {
     public KeyCode getLeft()  { return left; }
     public KeyCode getRight() { return right; }
     public KeyCode getBomb()  { return bomb; }
+    public KeyCode getChat()  { return chat; }
 
     public void setUp(KeyCode k)    { this.up    = k; }
     public void setDown(KeyCode k)  { this.down  = k; }
     public void setLeft(KeyCode k)  { this.left  = k; }
     public void setRight(KeyCode k) { this.right = k; }
     public void setBomb(KeyCode k)  { this.bomb  = k; }
+    public void setChat(KeyCode k)  { this.chat  = k; }
 
     public void resetToDefaults() {
         up    = KeyCode.UP;
@@ -47,5 +50,6 @@ public class KeyBindings {
         left  = KeyCode.LEFT;
         right = KeyCode.RIGHT;
         bomb  = KeyCode.SPACE;
+        chat  = KeyCode.T;
     }
 }

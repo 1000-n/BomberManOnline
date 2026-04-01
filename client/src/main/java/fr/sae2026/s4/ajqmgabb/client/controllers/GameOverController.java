@@ -16,7 +16,7 @@ import java.io.IOException;
  * avec le contexte de la partie terminée.
  *
  * Boutons affichés selon le contexte :
- *  - Multijoueur : Rejoindre le lobby | Liste des salons | Spectater (mort seulement)
+ *  - Multijoueur : Rejoindre le lobby | Liste des salons
  *  - Solo        : Relancer | Menu configuration
  */
 public class GameOverController {
@@ -25,7 +25,7 @@ public class GameOverController {
     @FXML private Label  winnerLabel;
     @FXML private Button rejoinLobbyBtn;
     @FXML private Button lobbyListBtn;
-    @FXML private Button spectateBtn;
+
     @FXML private Button relancerBtn;
     @FXML private Button configBtn;
 
@@ -50,7 +50,6 @@ public class GameOverController {
 
         show(rejoinLobbyBtn,  isMultiplayer);
         show(lobbyListBtn,    isMultiplayer);
-        show(spectateBtn,     isMultiplayer && !isWinner); // bouton caché par défaut pour le gagnant
         show(relancerBtn,    !isMultiplayer);
         show(configBtn,      !isMultiplayer);
     }

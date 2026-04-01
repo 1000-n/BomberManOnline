@@ -62,10 +62,19 @@ public class Lobby {
         players.remove(player);
         readyPlayers.remove(player);
         ackedPlayers.remove(player);
-        // Si un joueur se déconnecte pendant le countdown, on l'annule
         if (state == LobbyState.STARTING) {
             cancelCountdown();
         }
+    }
+
+    /**
+     * Gère la déconnexion d'un joueur : le tue s'il est en partie, puis le retire du salon.
+     */
+    public synchronized void handlePlayerDisconnect(ClientHandler player) {
+        if (state == LobbyState.IN_GAME && gameSession != null) {
+            gameSession.killPlayer(player);
+        }
+        removePlayer(player);
     }
 
     /**

@@ -71,7 +71,7 @@ public class BombermanServer {
         if (handler.getLobbyId() != null) {
             Lobby lobby = lobbyManager.getLobby(handler.getLobbyId());
             if (lobby != null) {
-                lobby.removePlayer(handler);
+                lobby.handlePlayerDisconnect(handler);
                 if (lobby.getPlayerCount() == 0) {
                     lobbyManager.removeLobby(lobby.getId());
                     Logger.getInstance().info("Salon supprimé (vide) : " + lobby.getName());

@@ -1,6 +1,7 @@
 package fr.sae2026.s4.ajqmgabb.client;
 
 import fr.sae2026.s4.ajqmgabb.client.audio.AudioManager;
+import fr.sae2026.s4.ajqmgabb.client.network.NetworkManager;
 import fr.sae2026.s4.ajqmgabb.client.controllers.GameOverController;
 import fr.sae2026.s4.ajqmgabb.client.game.GameLoop;
 import fr.sae2026.s4.ajqmgabb.client.game.GameLoopFactory;
@@ -55,7 +56,10 @@ public class App extends Application {
         stage.setTitle("Bomberman - Launcher");
         stage.setScene(scene);
         stage.setResizable(false);
-        stage.setOnCloseRequest(e -> AudioManager.getInstance().stop());
+        stage.setOnCloseRequest(e -> {
+            NetworkManager.getInstance().disconnect();
+            AudioManager.getInstance().stop();
+        });
         stage.show();
         resizeStage(610, 730);
     }
@@ -65,12 +69,14 @@ public class App extends Application {
     // -----------------------------------------------------------------------
 
     public static void setRoot(String fxml) throws IOException {
-        scene.setRoot(loadFXML(fxml));
+        Parent root = loadFXML(fxml);
+        scene.setRoot(root);
         if ("MainMenu".equals(fxml)) {
             resizeStage(610, 730);
         } else {
-            mainStage.setWidth(600);
-            mainStage.setHeight(400);
+            double w = root.prefWidth(-1);
+            double h = root.prefHeight(-1);
+            resizeStage(w > 0 ? w : 600, h > 0 ? h : 400);
         }
     }
 
@@ -138,8 +144,7 @@ public class App extends Application {
                 GameOverController ctrl = loader.getController();
                 ctrl.init(winnerPseudo, isWinner, isMultiplayer);
                 scene.setRoot(root);
-                mainStage.setWidth(600);
-                mainStage.setHeight(400);
+                resizeStage(600, 420);
             } catch (IOException e) {
                 Logger.getInstance().error("Impossible de charger GameOver.fxml : " + e.getMessage());
             }
