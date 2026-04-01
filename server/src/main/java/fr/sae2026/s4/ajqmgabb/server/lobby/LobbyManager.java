@@ -1,5 +1,8 @@
 package fr.sae2026.s4.ajqmgabb.server.lobby;
 
+import fr.sae2026.s4.ajqmgabb.common.network.LobbyListMessage;
+import fr.sae2026.s4.ajqmgabb.common.network.LobbyListMessage.LobbyEntry;
+
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -31,5 +34,28 @@ public class LobbyManager {
 
     public void removeLobby(String id) {
         lobbies.remove(id);
+    }
+
+    public LobbyListMessage buildLobbyListMessage() {
+        List<LobbyEntry> entries = new ArrayList<>();
+        for (Lobby lobby : lobbies.values()) {
+            String status;
+            // Détermine le statut pour l'affichage
+            if (lobby.getState() == LobbyState.IN_GAME) {
+                status = "[PARTIE EN COURS]";
+            } else if (lobby.getPlayerCount() >= lobby.getMaxPlayers()) {
+                status = "[PLEIN]";
+            } else {
+                status = "[EN ATTENTE]";
+            }
+            String displayTitle = lobby.getName() + " \t " + status;
+            entries.add(new LobbyEntry(
+                    lobby.getId(),
+                    displayTitle,
+                    lobby.getPlayerCount(),
+                    lobby.getMaxPlayers()
+            ));
+        }
+        return new LobbyListMessage(entries);
     }
 }

@@ -95,6 +95,8 @@ public class Player {
     public void setPosition(int x, int y) { this.x = x; this.y = y; }
     /** Mise à jour directe des PV (mode en ligne — serveur autoritaire). */
     public void setHp(int hp) { this.hp = Math.max(0, hp); }
+    /** Mise à jour directe des bombes disponibles (mode en ligne — serveur autoritaire). */
+    public void setAvailableBombs(int n) { this.availableBombs = Math.max(0, n); }
 
     public int  getId()             { return id; }
     public int  getHp()             { return hp; }

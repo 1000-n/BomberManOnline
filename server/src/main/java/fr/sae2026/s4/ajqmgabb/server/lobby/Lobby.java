@@ -25,6 +25,8 @@ public class Lobby {
     private volatile GameSession gameSession;
     private volatile Thread      countdownThread;
     private int aiCount = 0;
+    private int width = 15;
+    private int height = 15;
 
     public Lobby(String id, String name) {
         this.id   = id;
@@ -42,6 +44,10 @@ public class Lobby {
     public int         getAiCount()                   { return aiCount; }
     public void        setAiCount(int count)          { this.aiCount = count; }
     public List<ClientHandler> getPlayers()           { return players; }
+    public int         getWidth()                     { return width; }
+    public void        setWidth(int width)            { this.width = width; }
+    public int         getHeight()                    { return height; }
+    public void        setHeight(int height)          { this.height = height; }
 
     public void setCountdownThread(Thread t) { this.countdownThread = t; }
 
@@ -92,6 +98,18 @@ public class Lobby {
             t.interrupt();
             countdownThread = null;
         }
+        state = LobbyState.WAITING;
+        broadcast(buildUpdateMessage());
+    }
+
+    /**
+     * Remet le salon à l'état WAITING après la fin d'une partie.
+     * Vide les sets ready/acked, supprime la session et notifie les membres.
+     */
+    public synchronized void resetAfterGame() {
+        readyPlayers.clear();
+        ackedPlayers.clear();
+        gameSession = null;
         state = LobbyState.WAITING;
         broadcast(buildUpdateMessage());
     }

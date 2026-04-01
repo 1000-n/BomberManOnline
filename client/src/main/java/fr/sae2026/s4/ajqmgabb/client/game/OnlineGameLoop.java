@@ -42,11 +42,12 @@ public class OnlineGameLoop extends GameLoop {
     private PlayerView     localPlayer;
     private GameController gameController;
 
-    OnlineGameLoop(int localPlayerId, Maze maze, List<PlayerView> playerViews) {
+    OnlineGameLoop(int localPlayerId, Maze maze, List<PlayerView> playerViews, int tileSize) {
         this.localPlayerId = localPlayerId;
         this.maze          = maze;
         this.playerViews   = playerViews;
-        this.renderer      = new GameRenderer(maze);
+        this.renderer      = new GameRenderer(maze, tileSize);
+        this.renderer.setLocalPlayerId(localPlayerId);
         this.canvas        = new Canvas(renderer.canvasWidth(), renderer.canvasHeight());
         this.localPlayer   = playerViews.stream()
                 .filter(p -> p.getId() == localPlayerId)
