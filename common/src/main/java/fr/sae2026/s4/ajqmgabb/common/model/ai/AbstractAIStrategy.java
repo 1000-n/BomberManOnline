@@ -3,11 +3,14 @@ package fr.sae2026.s4.ajqmgabb.common.model.ai;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
+import java.util.Random;
 import java.util.function.LongPredicate;
 
 public abstract class AbstractAIStrategy implements AIStrategy {
@@ -15,14 +18,78 @@ public abstract class AbstractAIStrategy implements AIStrategy {
     protected static final List<Action> MOVES = List.of(
             Action.MOVE_UP, Action.MOVE_DOWN, Action.MOVE_LEFT, Action.MOVE_RIGHT);
 
+    protected static final Random RNG = new Random();
+
     // -----------------------------------------------------------------------
     // Template Method — impose la structure commune à toutes les stratégies
     // -----------------------------------------------------------------------
 
+    private Action lastMove = Action.IDLE;
+
     @Override
     public final Action computeAction(Player self, GameState state) {
-        if (isInDanger(self, state)) return handleDanger(self, state);
-        return handleNormal(self, state);
+        if (isInDanger(self, state)) {
+            Action action = handleDanger(self, state);
+            lastMove = action;
+            return action;
+        }
+        Action action = handleNormal(self, state);
+        if (action == Action.IDLE && !state.getEnemies(self).isEmpty()) {
+            action = approachNearestOrRandom(self, state);
+        }
+        action = breakReversal(action, self, state);
+        lastMove = action;
+        return action;
+    }
+
+    /**
+     * Évite les oscillations : si l'action choisie est le demi-tour exact du dernier
+     * mouvement, tente une direction alternative libre (choisie aléatoirement).
+     * Autorise quand même le demi-tour si l'IA est dans un cul-de-sac.
+     */
+    private Action breakReversal(Action action, Player self, GameState state) {
+        if (!isMove(action) || !isMove(lastMove)) return action;
+        if (action != opposite(lastMove)) return action;
+        List<Action> dirs = new ArrayList<>(MOVES);
+        Collections.shuffle(dirs, RNG);
+        for (Action alt : dirs) {
+            if (alt != action && canMove(self, alt, state)) return alt;
+        }
+        return action; // cul-de-sac : demi-tour forcé
+    }
+
+    private static boolean isMove(Action a) {
+        return a == Action.MOVE_UP || a == Action.MOVE_DOWN
+                || a == Action.MOVE_LEFT || a == Action.MOVE_RIGHT;
+    }
+
+    private static Action opposite(Action a) {
+        return switch (a) {
+            case MOVE_UP    -> Action.MOVE_DOWN;
+            case MOVE_DOWN  -> Action.MOVE_UP;
+            case MOVE_LEFT  -> Action.MOVE_RIGHT;
+            case MOVE_RIGHT -> Action.MOVE_LEFT;
+            default         -> Action.IDLE;
+        };
+    }
+
+    /**
+     * Fallback : tente de s'approcher de l'ennemi le plus proche via BFS.
+     * Si le chemin est bloqué, prend une direction libre au hasard.
+     * Évite que l'IA reste figée à un point d'équilibre.
+     */
+    private Action approachNearestOrRandom(Player self, GameState state) {
+        Player target = nearest(self, state.getEnemies(self));
+        if (target != null) {
+            Action a = bfsToward(self, target.getX(), target.getY(), state);
+            if (a != Action.IDLE) return a;
+        }
+        List<Action> dirs = new ArrayList<>(MOVES);
+        Collections.shuffle(dirs, RNG);
+        for (Action a : dirs) {
+            if (canMove(self, a, state)) return a;
+        }
+        return Action.IDLE;
     }
 
     /** Appelé quand une bombe menace le joueur. Par défaut : BFS vers la case sûre la plus proche. */
@@ -55,6 +122,9 @@ public abstract class AbstractAIStrategy implements AIStrategy {
         firstAction.put(startKey, Action.IDLE);
         queue.add(new long[]{sx, sy});
 
+        List<Action> dirs = new ArrayList<>(MOVES);
+        Collections.shuffle(dirs, RNG);
+
         while (!queue.isEmpty()) {
             long[] cur = queue.poll();
             int cx = (int) cur[0], cy = (int) cur[1];
@@ -65,7 +135,7 @@ public abstract class AbstractAIStrategy implements AIStrategy {
             }
 
             Action inherited = firstAction.get(curKey);
-            for (Action dir : MOVES) {
+            for (Action dir : dirs) {
                 int[] d = delta(dir);
                 int nx = cx + d[0];
                 int ny = cy + d[1];
@@ -91,11 +161,14 @@ public abstract class AbstractAIStrategy implements AIStrategy {
         firstAction.put(encode(sx, sy), Action.IDLE);
         queue.add(new long[]{sx, sy});
 
+        List<Action> dirs = new ArrayList<>(MOVES);
+        Collections.shuffle(dirs, RNG);
+
         while (!queue.isEmpty()) {
             long[] cur = queue.poll();
             int cx = (int) cur[0], cy = (int) cur[1];
             Action inherited = firstAction.get(encode(cx, cy));
-            for (Action dir : MOVES) {
+            for (Action dir : dirs) {
                 int[] d = delta(dir);
                 int nx = cx + d[0];
                 int ny = cy + d[1];
@@ -140,16 +213,17 @@ public abstract class AbstractAIStrategy implements AIStrategy {
      */
     protected Action moveAwayFrom(Player self, Player enemy, GameState state) {
         Map<Long, Action> map = bfsMap(self, (x, y) -> state.isPassable(x, y, self));
-        Action best = Action.IDLE;
+        List<Action> bestActions = new ArrayList<>();
         int bestDist = Integer.MIN_VALUE;
         for (Map.Entry<Long, Action> entry : map.entrySet()) {
             if (entry.getValue() == Action.IDLE) continue; // cellule de départ
             int cx = decodeX(entry.getKey());
             int cy = decodeY(entry.getKey());
             int dist = Math.abs(cx - enemy.getX()) + Math.abs(cy - enemy.getY());
-            if (dist > bestDist) { bestDist = dist; best = entry.getValue(); }
+            if (dist > bestDist)       { bestDist = dist; bestActions.clear(); bestActions.add(entry.getValue()); }
+            else if (dist == bestDist) { bestActions.add(entry.getValue()); }
         }
-        return best;
+        return bestActions.isEmpty() ? Action.IDLE : bestActions.get(RNG.nextInt(bestActions.size()));
     }
 
     // -----------------------------------------------------------------------
