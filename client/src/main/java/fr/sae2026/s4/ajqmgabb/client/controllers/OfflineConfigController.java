@@ -1,6 +1,8 @@
 package fr.sae2026.s4.ajqmgabb.client.controllers;
 
 import fr.sae2026.s4.ajqmgabb.client.App;
+import fr.sae2026.s4.ajqmgabb.client.sprite.ThemePack;
+import fr.sae2026.s4.ajqmgabb.client.sprite.ThemeRegistry;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.GenerationAlgorithm;
 import javafx.fxml.FXML;
 import javafx.scene.control.ComboBox;
@@ -18,16 +20,11 @@ public class OfflineConfigController {
     @FXML private Spinner<Integer> customWidthSpinner;
     @FXML private Spinner<Integer> customHeightSpinner;
 
-
-    // NOUVEAU : Spinner pour les joueurs
     @FXML private Spinner<Integer> playerCountSpinner;
-
     @FXML private Spinner<Integer> enemyCountSpinner;
     @FXML private ComboBox<String> iaTypeCombo;
-
-
     @FXML private ComboBox<GenerationAlgorithm> algoCombo;
-
+    @FXML private ComboBox<ThemePack> themeCombo;
 
     @FXML
     public void initialize() {
@@ -41,14 +38,13 @@ public class OfflineConfigController {
         checkCustomSizeVisibility();
 
         // Nombre d'ennemis
-        SpinnerValueFactory<Integer> enemyFactory = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 7, 3);
-        enemyCountSpinner.setValueFactory(enemyFactory);
+        enemyCountSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 7, 3));
 
         // Profils des IA
         iaTypeCombo.getItems().addAll("Aléatoire", "Kamikaze (Agressive)", "Survivant (Défensive)", "Stratège (Équilibrée)");
         iaTypeCombo.getSelectionModel().select(0);
 
-        // Type d'algo de génération de la map
+        // Algorithme de génération
         algoCombo.getItems().addAll(GenerationAlgorithm.values());
         algoCombo.setConverter(new StringConverter<>() {
             @Override public String toString(GenerationAlgorithm a) {
@@ -61,6 +57,14 @@ public class OfflineConfigController {
             @Override public GenerationAlgorithm fromString(String s) { return null; }
         });
         algoCombo.setValue(GenerationAlgorithm.DFS);
+
+        // Thème graphique
+        themeCombo.getItems().addAll(ThemeRegistry.getInstance().all());
+        themeCombo.setConverter(new StringConverter<>() {
+            @Override public String toString(ThemePack t) { return t == null ? "" : t.label(); }
+            @Override public ThemePack fromString(String s) { return null; }
+        });
+        themeCombo.setValue(ThemeRegistry.getInstance().current());
     }
 
     private void checkCustomSizeVisibility() {
@@ -71,25 +75,25 @@ public class OfflineConfigController {
 
     @FXML
     private void startLocalGame() {
-        int finalWidth;
-        int finalHeight;
+        int finalWidth, finalHeight;
         if ("Personnalisée...".equals(mapSizeCombo.getValue())) {
-            finalWidth = customWidthSpinner.getValue();
+            finalWidth  = customWidthSpinner.getValue();
             finalHeight = customHeightSpinner.getValue();
         } else {
-            String sizeStr = mapSizeCombo.getValue();
-            String dimensions = sizeStr.substring(sizeStr.indexOf('(') + 1, sizeStr.indexOf(')'));
-            String[] parts = dimensions.split("x");
-            finalWidth = Integer.parseInt(parts[0]);
+            String s = mapSizeCombo.getValue();
+            String dims = s.substring(s.indexOf('(') + 1, s.indexOf(')'));
+            String[] parts = dims.split("x");
+            finalWidth  = Integer.parseInt(parts[0]);
             finalHeight = Integer.parseInt(parts[1]);
         }
-        int players = 1;
-        int enemies = enemyCountSpinner.getValue();
-        String iaType = iaTypeCombo.getValue();
-        System.out.println("Lancement local -> Carte : " + finalWidth + "x" + finalHeight
-                + " | Joueurs : " + players
-                + " | IA : " + enemies + "x " + iaType);
-        App.launchLocalGame(finalWidth, finalHeight, players, enemies, iaType, algoCombo.getValue());
+
+        // Appliquer le thème sélectionné avant le lancement
+        if (themeCombo.getValue() != null) {
+            ThemeRegistry.getInstance().select(themeCombo.getValue().id());
+        }
+
+        App.launchLocalGame(finalWidth, finalHeight, 1,
+                enemyCountSpinner.getValue(), iaTypeCombo.getValue(), algoCombo.getValue());
     }
 
     @FXML
