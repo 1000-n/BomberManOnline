@@ -8,7 +8,7 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox prefWidth="600" prefHeight="400" spacing="0"
+<VBox prefWidth="600" prefHeight="450" spacing="0"
       stylesheets="@styles.css"
       xmlns="http://javafx.com/javafx/17"
       xmlns:fx="http://javafx.com/fxml/1"
@@ -53,6 +53,11 @@
         <HBox alignment="CENTER_LEFT" spacing="12">
             <Label text="Algorithme du labyrinthe :" styleClass="lbl-field" prefWidth="170"/>
             <ComboBox fx:id="algoCombo" prefWidth="220"/>
+        </HBox>
+
+        <HBox alignment="CENTER_LEFT" spacing="12">
+            <Label text="Thème graphique :" styleClass="lbl-field" prefWidth="170"/>
+            <ComboBox fx:id="themeCombo" prefWidth="220"/>
         </HBox>
 
     </VBox>

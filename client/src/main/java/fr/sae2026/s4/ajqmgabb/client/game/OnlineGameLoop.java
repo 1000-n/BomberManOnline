@@ -103,6 +103,8 @@ public class OnlineGameLoop extends GameLoop {
                 AudioManager.getInstance().playExplosion();
             }
         }
+        // Purger les explosions expirées (même nowMs que le renderer — cohérence garantie)
+        explosions.removeIf(exp -> !exp.isActive(nowMs));
         // Avancer la position visuelle de tous les joueurs vers leur cible serveur
         for (PlayerView pv : playerViews) pv.update(nowMs);
         List<Player> allForRender = new ArrayList<>(playerViews);
