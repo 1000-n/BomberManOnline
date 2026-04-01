@@ -94,9 +94,13 @@ public class SpriteLoader {
     public Image getWinImage() { return load("win.gif"); }
 
     // --- Explosions : explosion_{variant}_{frame}, 8 variants × 14 frames ---
+    // Frames disponibles par variante : 0-13 pour les variantes 0-6, 0-12 pour la variante 7.
+
+    private static final int[] EXPLOSION_MAX_FRAME = {13, 13, 13, 13, 13, 13, 13, 12};
 
     public Image getExplosion(int variant, int frame) {
-        return load("explosions/explosion_" + variant + "_" + frame + ".png");
+        int maxFrame = EXPLOSION_MAX_FRAME[variant % EXPLOSION_MAX_FRAME.length];
+        return load("explosions/explosion_" + variant + "_" + Math.min(frame, maxFrame) + ".png");
     }
 
     // --- Sol : ground_01 … ground_06 ---

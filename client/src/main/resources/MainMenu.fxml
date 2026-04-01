@@ -8,4 +8,6 @@
     <Label text="BOMBERMAN - LAUNCHER" style="-fx-font-size: 24px; -fx-font-weight: bold;"/>
     <Button text="Jouer en Local (Hors-Ligne)" onAction="#goToOfflineConfig" prefWidth="200"/>
     <Button text="Jouer en Ligne (Multijoueur)" onAction="#goToOnlineLobbyList" prefWidth="200"/>
+    <Button text="Configurer les touches" onAction="#goToKeyBindings" prefWidth="200"
+            style="-fx-font-size: 11px;"/>
 </VBox>

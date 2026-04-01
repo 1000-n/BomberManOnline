@@ -59,21 +59,22 @@ public class InputHandler {
     public Direction pollMove(long now) {
         long cooldown = speedMode ? MOVE_COOLDOWN_BOOST_NS : MOVE_COOLDOWN_NS;
         if (now - lastMoveNs <= cooldown) return null;
+        KeyBindings kb = KeyBindings.getInstance();
         Direction dir = null;
-        if      (pressed.contains(KeyCode.UP))    dir = Direction.UP;
-        else if (pressed.contains(KeyCode.DOWN))  dir = Direction.DOWN;
-        else if (pressed.contains(KeyCode.LEFT))  dir = Direction.LEFT;
-        else if (pressed.contains(KeyCode.RIGHT)) dir = Direction.RIGHT;
+        if      (pressed.contains(kb.getUp()))    dir = Direction.UP;
+        else if (pressed.contains(kb.getDown()))  dir = Direction.DOWN;
+        else if (pressed.contains(kb.getLeft()))  dir = Direction.LEFT;
+        else if (pressed.contains(kb.getRight())) dir = Direction.RIGHT;
         if (dir != null) lastMoveNs = now;
         return dir;
     }
 
     /**
-     * Retourne true si ESPACE est pressé et le cooldown de bombe est écoulé.
+     * Retourne true si la touche bombe est pressée et le cooldown est écoulé.
      * Consomme le cooldown.
      */
     public boolean pollBomb(long now) {
-        if (pressed.contains(KeyCode.SPACE) && now - lastBombNs > BOMB_COOLDOWN_NS) {
+        if (pressed.contains(KeyBindings.getInstance().getBomb()) && now - lastBombNs > BOMB_COOLDOWN_NS) {
             lastBombNs = now;
             return true;
         }
