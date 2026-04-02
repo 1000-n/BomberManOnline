@@ -59,7 +59,9 @@ public class OfflineGameLoop extends GameLoop {
     private final InputHandler        input      = new InputHandler();
 
     private NuclearBomb nuclearBomb;
-    private long lastAiTickNs      = 0;
+    private long lastAiTickNs       = 0;
+    private long lastPowerUpSpawnMs = 0; // 0 = premier spawn dès le premier tick éligible
+    private long gameStartMs        = 0; // set on the first tick
 
     /** Timestamp tracker for power-up spawns. 0 indicates the system hasn't initialized the first delay yet. */
     private long lastPowerUpSpawnMs = 0;
@@ -157,9 +159,7 @@ public class OfflineGameLoop extends GameLoop {
      * If the roll fails, the reference remains null, which is safely handled by the renderer and update logic.
      */
     private void spawnNuclearBomb() {
-        if (new Random().nextDouble() < 0.30) {
-            nuclearBomb = NuclearBomb.spawnAtCenter(maze);
-        }
+        // Nuclear bomb now spawns automatically after 3 minutes — nothing to do at init
     }
 
     /**
@@ -339,6 +339,11 @@ public class OfflineGameLoop extends GameLoop {
      * Handles the specific activation trigger and massive detonation of the Nuclear Bomb.
      */
     private void updateNuclearBomb(long nowMs) {
+        if (gameStartMs == 0) gameStartMs = nowMs;
+        // Spawn the nuclear bomb at exactly 3 minutes, always at map centre
+        if (nuclearBomb == null && nowMs - gameStartMs >= 180_000L) {
+            nuclearBomb = NuclearBomb.spawnAtCenter(maze);
+        }
         if (nuclearBomb == null || nuclearBomb.hasExploded()) return;
 
         boolean wasActivated = nuclearBomb.isActivated();
