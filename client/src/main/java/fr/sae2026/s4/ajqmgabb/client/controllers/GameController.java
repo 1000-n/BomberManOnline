@@ -27,43 +27,59 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Contrôleur de jeu pour le mode multijoueur en réseau (non-FXML).
- *
- * Implémente {@link NetworkObserver} pour recevoir les messages du serveur.
- * Maintient les listes d'entités partagées avec l'AnimationTimer de rendu :
- *  - players    : positions et PV synchronisés depuis GameStateMessage
- *  - bombs      : liste reconstruite à chaque GameStateMessage
- *  - explosions : créées depuis BombExplodeMessage, expirées au fil du temps
- *
- * La logique de jeu (collision, détonation) reste 100% côté serveur.
- * Ce contrôleur ne fait que refléter l'état serveur pour le rendu.
+ * The core gameplay controller for the online multiplayer mode.
+ * This class operates under a "Thin Client / Authoritative Server" architecture.
+ * It contains ZERO game logic (no collision detection, no detonation timers). Instead,
+ * it acts purely as a synchronized mirror of the server's state.
+ * * It implements {@link NetworkObserver} (for reliable TCP state/events) and
+ * {@link UdpPositionObserver} (for fast, unreliable movement updates).
+ * The shared lists (players, bombs, explosions) are updated here and concurrently
+ * read by the JavaFX AnimationTimer (the renderer) to draw the frame.
  */
 public class GameController implements NetworkObserver, UdpPositionObserver {
 
     private final int localPlayerId;
 
-    /** Listes partagées avec l'AnimationTimer — accédées sur le thread JavaFX. */
+    /** Shared memory with the rendering engine (AnimationTimer) — must be updated safely. */
     private final List<PlayerView>    players;
     private final List<BombView>      bombs;
     private final List<ExplosionView> explosions;
     private final Maze                maze;
+    private final List<PowerUp>       powerUps;
 
-    /** Lookup rapide par ID joueur. */
+    /** Fast lookup table to quickly map an incoming server ID to a local PlayerView. */
     private final Map<Integer, PlayerView> playerById;
 
-    /** Joueur fictif propriétaire des BombView côté client (pas de logique serveur). */
+    /** * A lightweight, dummy player entity used solely to satisfy the client-side
+     * Bomb constructor. The client doesn't need to know who owns the bomb for logic,
+     * just for rendering.
+     */
     private final Player dummyOwner = new Player(0, 0, 0);
-
-    private final List<PowerUp> powerUps;
 
     private NuclearBomb nuclearBomb     = null;
     private boolean     alarmPlaying    = false;
     private Runnable    onWin           = null;
 
+    /**
+     * Registers a callback to be executed specifically when the local player wins.
+     * @param onWin The runnable sequence to execute upon victory.
+     */
     public void setOnWin(Runnable onWin) { this.onWin = onWin; }
 
+    /**
+     * @return The currently active nuclear bomb, or null if none is on the map.
+     */
     public NuclearBomb getNuclearBomb() { return nuclearBomb; }
 
+    /**
+     * Constructs the GameController, injecting the shared rendering lists.
+     * * @param localPlayerId The network ID of the client's player.
+     * @param players       The shared list of player views.
+     * @param bombs         The shared list of active bomb views.
+     * @param explosions    The shared list of active explosion views.
+     * @param maze          The static maze structure (updated only on block destruction).
+     * @param powerUps      The shared list of available power-ups on the map.
+     */
     public GameController(int localPlayerId,
                           List<PlayerView>    players,
                           List<BombView>      bombs,
@@ -80,42 +96,43 @@ public class GameController implements NetworkObserver, UdpPositionObserver {
                 .collect(Collectors.toMap(Player::getId, Function.identity()));
     }
 
-    // -----------------------------------------------------------------------
-    // NetworkObserver — appelé sur le thread JavaFX (via Platform.runLater)
-    // -----------------------------------------------------------------------
-
+    /**
+     * Intercepts incoming reliable TCP messages from the server and dispatches them
+     * to the appropriate handler methods.
+     * * @param message The parsed network message.
+     */
     @Override
     public void onMessage(Message message) {
         switch (message.getType()) {
-
-            case GAME_STATE     -> handleGameState((GameStateMessage) message);
-            case BOMB_EXPLODE   -> handleBombExplode((BombExplodeMessage) message);
+            case GAME_STATE      -> handleGameState((GameStateMessage) message);
+            case BOMB_EXPLODE    -> handleBombExplode((BombExplodeMessage) message);
             case NUCLEAR_EXPLODE -> handleNuclearExplode((NuclearExplodeMessage) message);
-            case GAME_OVER      -> handleGameOver((GameOverMessage) message);
+            case GAME_OVER       -> handleGameOver((GameOverMessage) message);
             default -> {}
         }
     }
 
-    // -----------------------------------------------------------------------
-    // Handlers
-    // -----------------------------------------------------------------------
-
+    /**
+     * Processes a full state snapshot from the server.
+     * Because the server is authoritative, we completely trust its state.
+     * We sync player HP/Buffs, and completely clear and rebuild the bombs and
+     * power-ups lists based on what the server sees.
+     *
+     * @param gs The GameStateMessage containing the snapshot of all entities.
+     */
     private void handleGameState(GameStateMessage gs) {
         long nowMs = System.nanoTime() / 1_000_000;
 
-        // Synchroniser la position, les PV et les effets de chaque joueur
         for (GameStateMessage.PlayerState ps : gs.getPlayers()) {
             PlayerView pv = playerById.get(ps.id());
             if (pv != null) {
                 pv.syncFromServer(ps.x(), ps.y(), ps.hp());
                 pv.setAvailableBombs(ps.availableBombs());
-                // Refresh des effets actifs : expirent ~200 ms après le dernier tick les confirmant
                 if (ps.speedBoosted()) pv.activateSpeedBoost(nowMs + 200);
                 if (ps.invincible())   pv.activateStar(nowMs + 200);
             }
         }
 
-        // Reconstruire la liste des bombes depuis le snapshot (le serveur fait autorité)
         bombs.clear();
         for (GameStateMessage.BombState bs : gs.getBombs()) {
             long placedAt = nowMs - (Bomb.DEFAULT_FUSE_MS - Math.min(Bomb.DEFAULT_FUSE_MS, bs.fuseRemainingMs()));
@@ -123,13 +140,11 @@ public class GameController implements NetworkObserver, UdpPositionObserver {
             bombs.add(bv);
         }
 
-        // Reconstruire les power-ups depuis le snapshot (le serveur fait autorité)
         powerUps.clear();
         for (GameStateMessage.PowerUpState ps : gs.getPowerUps()) {
             powerUps.add(new PowerUp(ps.x(), ps.y(), ps.type()));
         }
 
-        // Synchroniser la bombe nucléaire
         GameStateMessage.NuclearBombState ns = gs.getNuclearBomb();
         if (ns != null) {
             nuclearBomb = NuclearBomb.fromServerState(ns.x(), ns.y(), ns.activated(), ns.countdownRemainingMs());
@@ -140,29 +155,44 @@ public class GameController implements NetworkObserver, UdpPositionObserver {
         } else {
             nuclearBomb = null;
         }
-
-        // Les explosions expirées sont purgées dans OnlineGameLoop.onTick() avec le même nowMs que le renderer.
     }
 
+    /**
+     * Handles a standard bomb explosion event.
+     * It parses the affected coordinates, visually updates the local maze by turning
+     * destroyed walls into floor cells, and spawns the visual explosion sprites.
+     *
+     * @param bem The message containing the precise cells hit by the blast.
+     */
     private void handleBombExplode(BombExplodeMessage bem) {
         int[] flat = bem.getAffectedCells();
         List<int[]> cells = new ArrayList<>(flat.length / 2);
+
         for (int i = 0; i + 1 < flat.length; i += 2) {
             int cx = flat[i], cy = flat[i + 1];
             cells.add(new int[]{cx, cy});
-            // Mettre à jour le maze client : les murs cassables deviennent du sol
+
             if (maze.inBounds(cx, cy) && maze.getCell(cx, cy).getType() == CellType.DESTRUCTIBLE_WALL) {
                 maze.getCell(cx, cy).setType(CellType.FLOOR);
             }
         }
+
         long nowMs = System.nanoTime() / 1_000_000;
         Explosion base = new Explosion(cells, nowMs, Explosion.DEFAULT_DURATION_MS);
         explosions.add(new ExplosionView(base, bem.getBombId() % 8));
     }
 
+    /**
+     * Handles the catastrophic nuclear explosion event.
+     * Similar to a standard bomb, but processes a massive area of effect, creates
+     * a longer-lasting visual explosion, and manages the specialized audio cues.
+     *
+     * @param nem The message containing the nuclear blast radius.
+     */
     private void handleNuclearExplode(NuclearExplodeMessage nem) {
         int[] flat = nem.getAffectedCells();
         List<int[]> cells = new ArrayList<>(flat.length / 2);
+
         for (int i = 0; i + 1 < flat.length; i += 2) {
             int cx = flat[i], cy = flat[i + 1];
             cells.add(new int[]{cx, cy});
@@ -170,16 +200,27 @@ public class GameController implements NetworkObserver, UdpPositionObserver {
                 maze.getCell(cx, cy).setType(CellType.FLOOR);
             }
         }
+
         long nowMs = System.nanoTime() / 1_000_000;
         explosions.add(new ExplosionView(new Explosion(cells, nowMs, 2_500L), 3));
+
         nuclearBomb  = null;
         alarmPlaying = false;
         AudioManager.getInstance().stopNuclearAlarmAndPlayBigBoom();
     }
 
+    /**
+     * Terminates the game session upon receiving the final result from the server.
+     * If the local player is the winner and an {@code onWin} sequence is defined,
+     * it plays the victory animation and pauses for 15 seconds before transitioning
+     * to the Game Over screen. Otherwise, it transitions immediately.
+     *
+     * @param gom The message containing the ID and name of the winning player.
+     */
     private void handleGameOver(GameOverMessage gom) {
         NetworkManager.getInstance().removeObserver(this);
         boolean isWinner = gom.getWinnerId() == localPlayerId;
+
         if (isWinner && onWin != null) {
             onWin.run();
             PauseTransition delay = new PauseTransition(Duration.seconds(15));
@@ -190,16 +231,22 @@ public class GameController implements NetworkObserver, UdpPositionObserver {
         }
     }
 
-    // -----------------------------------------------------------------------
-    // UdpPositionObserver — positions reçues via UDP (fraîcheur > fiabilité)
-    // -----------------------------------------------------------------------
-
+    /**
+     * Receives fast-paced coordinate updates via UDP.
+     * UDP prioritizes freshness over reliability. If a packet is lost, it doesn't matter
+     * because the next one will overwrite it. This ensures smooth movement interpolation
+     * without TCP overhead dragging down the framerate.
+     *
+     * @param frameNumber The server frame sequence number (used to drop out-of-order packets).
+     * @param positions   The array of updated player coordinates.
+     */
     @Override
     public void onUdpPositions(long frameNumber, UdpPositionPacket.PlayerPos[] positions) {
         for (UdpPositionPacket.PlayerPos pos : positions) {
             PlayerView pv = playerById.get(pos.id());
-            if (pv != null) pv.setPosition(pos.x(), pos.y());
-            // setPosition est overridé dans PlayerView avec la logique de threshold
+            if (pv != null) {
+                pv.setPosition(pos.x(), pos.y());
+            }
         }
     }
 }

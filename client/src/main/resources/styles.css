@@ -21,7 +21,7 @@
     -fx-effect: dropshadow(gaussian, #8888ff44, 20, 0.3, 0, 0);
 }
 
-/* Titre principal du MainMenu (sur fond vidéo) */
+/* MainMenu Title */
 .lbl-title-main {
     -fx-font-size: 46px;
     -fx-font-weight: bold;
@@ -30,7 +30,7 @@
                 dropshadow(gaussian, rgba(80,80,255,0.5), 30, 0.3, 0, 0);
 }
 
-/* Sous-titre principal du MainMenu (sur fond vidéo) */
+/* MainMenu subheading */
 .lbl-subtitle-main {
     -fx-font-size: 11px;
     -fx-font-weight: bold;
