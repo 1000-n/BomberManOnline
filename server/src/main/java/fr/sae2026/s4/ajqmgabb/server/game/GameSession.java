@@ -4,6 +4,7 @@ import fr.sae2026.s4.ajqmgabb.common.model.ai.AIPlayer;
 import fr.sae2026.s4.ajqmgabb.common.model.ai.Action;
 import fr.sae2026.s4.ajqmgabb.common.model.ai.GameState;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.*;
+import fr.sae2026.s4.ajqmgabb.common.model.maze.CellType;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import fr.sae2026.s4.ajqmgabb.common.network.*;
 import fr.sae2026.s4.ajqmgabb.common.utils.logger.Logger;
@@ -14,6 +15,7 @@ import fr.sae2026.s4.ajqmgabb.server.network.UdpGameBroadcaster;
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.stream.Collectors;
+import java.util.Random;
 
 /**
  * Dedicated game-loop thread for a single match.
@@ -62,9 +64,17 @@ public class GameSession extends Thread {
     private final Set<Integer>    reportedDeaths   = new HashSet<>();
     private final Map<Integer, String> aiNames;
 
+    private static final long   POWERUP_SPAWN_INTERVAL_MS    = 20_000L;
+    private static final long   POWERUP_FIRST_SPAWN_DELAY_MS = 30_000L;
+    private static final Random RNG = new Random();
+
     private int  bombIdCounter = 0;
     private long frameNumber   = 0;
     private long gameStartMs   = 0; // set at the very first tick
+
+    private final List<PowerUp> powerUps           = new ArrayList<>();
+    private long                lastPowerUpSpawnMs  = 0L;
+    private NuclearBomb         nuclearBomb         = null;
 
     private final UdpGameBroadcaster udpBroadcaster; // nullable — null = pas d'UDP
 
@@ -207,6 +217,8 @@ public class GameSession extends Thread {
         processInputs(nowMs);
         updatePlayers(nowMs);
         updateBombs(nowMs);
+        updatePowerUps(nowMs);
+        updateNuclearBomb(nowMs);
         // Remove explosions whose visual/damage window has elapsed
         activeExplosions.removeIf(e -> !e.isActive(nowMs));
         // TCP broadcast of the full game state (positions, HP, bomb timers)
@@ -394,6 +406,18 @@ public class GameSession extends Thread {
     }
 
     /**
+     * Immediately sets a disconnected player's HP to 0 so the game loop treats them as dead.
+     *
+     * @param handler the handler of the disconnected client
+     */
+    public void killPlayer(ClientHandler handler) {
+        players.stream()
+                .filter(p -> p.getId() == handler.getClientId())
+                .findFirst()
+                .ifPresent(p -> p.setHp(0));
+    }
+
+    /**
      * Sends the {@link GameOverMessage}, resets the lobby to {@code WAITING},
      * and refreshes the lobby list for all clients in the main menu.
      * <p>
@@ -407,7 +431,7 @@ public class GameSession extends Thread {
         Logger.getInstance().info("Vainqueur : " + pseudo);
 
         // Reset the lobby to WAITING and notify all out-of-lobby clients
-        lobby.resetAfterGame();
+        lobby.onGameEnd();
         if (!clientById.isEmpty()) {
             clientById.values().iterator().next().getServer().broadcastLobbyList();
         }
@@ -443,8 +467,18 @@ public class GameSession extends Thread {
             bArr[i] = new GameStateMessage.BombState(
                     i, b.getX(), b.getY(), Math.max(0, remaining));
         }
-        // Power-ups and nuclear bomb are not yet tracked in GameSession — pass empty/null
-        return new GameStateMessage(pArr, bArr, new GameStateMessage.PowerUpState[0], null);
+        GameStateMessage.PowerUpState[] puArr = powerUps.stream()
+                .filter(pu -> !pu.isCollected())
+                .map(pu -> new GameStateMessage.PowerUpState(pu.getX(), pu.getY(), pu.getType()))
+                .toArray(GameStateMessage.PowerUpState[]::new);
+
+        GameStateMessage.NuclearBombState nukeState = null;
+        if (nuclearBomb != null && !nuclearBomb.hasExploded()) {
+            nukeState = new GameStateMessage.NuclearBombState(
+                    nuclearBomb.getX(), nuclearBomb.getY(),
+                    nuclearBomb.isActivated(), nuclearBomb.getCountdownRemainingMs(nowMs));
+        }
+        return new GameStateMessage(pArr, bArr, puArr, nukeState);
     }
 
     // -----------------------------------------------------------------------
