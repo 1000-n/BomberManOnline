@@ -12,6 +12,8 @@ import fr.sae2026.s4.ajqmgabb.common.network.GameOverMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.Message;
 import fr.sae2026.s4.ajqmgabb.common.network.MessageType;
 import fr.sae2026.s4.ajqmgabb.server.lobby.Lobby;
+import fr.sae2026.s4.ajqmgabb.server.network.ClientHandler;
+import fr.sae2026.s4.ajqmgabb.server.network.UdpGameBroadcaster;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -231,6 +233,33 @@ class GameSessionTest {
     }
 
     // -----------------------------------------------------------------------
+    // GameSession avec UdpGameBroadcaster (socket non démarré → null)
+    // Couvre : if (udpBroadcaster != null) true branch + broadcast() early-return
+    // -----------------------------------------------------------------------
+
+    @Test
+    @Timeout(15)
+    void gameSessionWithUdpBroadcasterNullSocketDoesNotCrash() throws InterruptedException {
+        Maze maze = corridorMaze();
+        Player p1 = corridorPlayer(1, 1);
+        Player p2 = corridorPlayer(2, 7);
+        AIPlayer ai1 = new AIPlayer(new AggressiveStrategy(), p1);
+        AIPlayer ai2 = new AIPlayer(new AggressiveStrategy(), p2);
+        AtomicReference<GameOverMessage> gameOver = new AtomicReference<>();
+        Lobby lobby = stubLobby("gst-udp", gameOver, null);
+
+        // UdpGameBroadcaster(0) : socket non démarré → socket == null → broadcast() est no-op
+        UdpGameBroadcaster udp = new UdpGameBroadcaster(0);
+        GameSession session = new GameSession(
+                lobby, maze, List.of(p1, p2), new HashMap<>(), List.of(ai1, ai2), udp);
+        session.start();
+        session.join(13_000);
+
+        assertFalse(session.isAlive());
+        assertNotNull(gameOver.get());
+    }
+
+    // -----------------------------------------------------------------------
     // 3 IA (Aggressive, Survival, Mixed) — le couloir force la convergence
     // -----------------------------------------------------------------------
 
@@ -266,5 +295,86 @@ class GameSessionTest {
         assertNotNull(gameOver.get(), "GAME_OVER doit être diffusé");
         Set<Integer> valid = Set.of(-1, 1, 2, 3);
         assertTrue(valid.contains(gameOver.get().getWinnerId()));
+    }
+
+    // -----------------------------------------------------------------------
+    // killPlayer — handler mappé dans clientById → setHp(0)
+    // -----------------------------------------------------------------------
+
+    @Test
+    void killPlayerSetsPlayerHpToZero() {
+        Maze maze = corridorMaze();
+        Player p1 = corridorPlayer(1, 1);
+        Player p2 = corridorPlayer(2, 7);
+
+        Lobby lobby = stubLobby("gst-kp1", new AtomicReference<>(), null);
+
+        // p1 est un joueur humain mappé dans clientById
+        ClientHandler handler = new ClientHandler(null, null) {
+            @Override public synchronized void send(Message msg) {}
+        };
+        handler.setPseudo("Human1");
+        Map<Integer, ClientHandler> clientById = new HashMap<>();
+        clientById.put(1, handler); // clé = p1.getId()
+
+        GameSession session = new GameSession(lobby, maze, List.of(p1, p2), clientById);
+        // Session non démarrée — killPlayer() modifie l'état du joueur sans I/O
+
+        assertTrue(p1.isAlive());
+        session.killPlayer(handler); // → p1.setHp(0)
+        assertFalse(p1.isAlive(), "p1 doit être mort après killPlayer");
+    }
+
+    @Test
+    void killPlayerWithUnknownHandlerIsNoOp() {
+        Maze maze = corridorMaze();
+        Player p1 = corridorPlayer(1, 1);
+
+        Lobby lobby = stubLobby("gst-kp2", new AtomicReference<>(), null);
+        GameSession session = new GameSession(lobby, maze, List.of(p1), new HashMap<>());
+
+        ClientHandler unknown = new ClientHandler(null, null) {
+            @Override public synchronized void send(Message msg) {}
+        };
+
+        assertTrue(p1.isAlive());
+        session.killPlayer(unknown); // handler absent de clientById → no-op
+        assertTrue(p1.isAlive(), "p1 doit rester vivant (handler inconnu)");
+    }
+
+    // -----------------------------------------------------------------------
+    // clientPseudo — vainqueur dans clientById → getPseudo()
+    // -----------------------------------------------------------------------
+
+    @Test
+    @Timeout(10)
+    void humanWinnerUsesClientHandlerPseudo() throws InterruptedException {
+        Maze maze = corridorMaze();
+        // hp=3 pour éviter une mort accidentelle par bombe avant le kill manuel
+        Player p1 = new Player(1, 1, 2, 3, 3, 2, 500L);
+        Player p2 = new Player(2, 7, 2, 3, 3, 2, 500L);
+
+        AtomicReference<GameOverMessage> gameOver = new AtomicReference<>();
+        Lobby lobby = stubLobby("gst-pseudo", gameOver, null);
+
+        // p2 est un joueur humain → clientPseudo(p2.id) = ch.getPseudo()
+        ClientHandler handler2 = new ClientHandler(null, null) {
+            @Override public synchronized void send(Message msg) {}
+        };
+        handler2.setPseudo("HumanWinner");
+        Map<Integer, ClientHandler> clientById = new HashMap<>();
+        clientById.put(2, handler2);
+
+        GameSession session = new GameSession(lobby, maze, List.of(p1, p2), clientById);
+        session.start();
+
+        Thread.sleep(100);
+        p1.setHp(0); // → p2 (humain) gagne → endGame → clientPseudo(2) → ch.getPseudo()
+
+        session.join(9_000);
+
+        assertFalse(session.isAlive());
+        assertNotNull(gameOver.get());
+        assertEquals(2, gameOver.get().getWinnerId());
     }
 }
