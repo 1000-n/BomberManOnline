@@ -5,7 +5,13 @@ import fr.sae2026.s4.ajqmgabb.server.game.GameSession;
 import fr.sae2026.s4.ajqmgabb.server.lobby.Lobby;
 import fr.sae2026.s4.ajqmgabb.server.network.ClientHandler;
 
-/** Commande BOMB_PLACE : enfile la pose de bombe dans la boucle de jeu. */
+/**
+ * Handles {@link fr.sae2026.s4.ajqmgabb.common.network.MessageType#BOMB_PLACE} messages.
+ * <p>
+ * Enqueues the bomb-placement request onto the game session's lock-free input queue.
+ * The game loop processes it on the next tick. Early-exits if the sender is not
+ * in an active session (prevents NPE when messages arrive just before/after a game).
+ */
 public class BombPlaceCommand implements MessageCommand {
 
     @Override
