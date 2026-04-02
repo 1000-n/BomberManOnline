@@ -8,35 +8,37 @@ import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import java.util.List;
 
 /**
- * Décorateur (héritage) de Player côté client.
- *
- * Animation de marche :
- *  isWalking est vrai tant que la position visuelle n'a pas rejoint la cible,
- *  c'est-à-dire pendant toute la durée du glissement pixel (~120 ms par case).
- *  Les frames (0-1-2) s'enchaînent toutes les FRAME_DURATION_MS = 40 ms,
- *  ce qui donne exactement un cycle complet par case parcourue.
- *
- * Mécanisme de threshold :
- *  setPosition() compare la distance visuelle/cible :
- *   - ≤ THRESHOLD_PX → glissement fluide + lastDir inféré du vecteur de déplacement
- *   - > THRESHOLD_PX → téléportation immédiate
- *
- * Animation de mort :
- *  deathStartMs est enregistré au premier tick !isAlive().
- *  getDeathFrame() retourne la frame courante (0-2), bloquée sur 2 en fin.
+ * Client-side decorator (implemented via inheritance) for the {@link Player} entity.
+ * <p>
+ * This class isolates the graphical and animation states from the core physical rules inherited
+ * from the {@code Player} class. It is responsible for making movement appear smooth on the client,
+ * even when the underlying server data (or offline grid logic) moves in discrete, blocky steps.
+ * <ul>
+ * <li><b>Walking Animation:</b> The {@code isWalking} flag remains true as long as the visual X/Y
+ * coordinates have not caught up to the logical target X/Y coordinates. The sprite frame cycles
+ * every 40 ms, completing exactly one 3-frame animation cycle per grid tile crossed.</li>
+ * <li><b>Threshold Interpolation:</b> To prevent "rubber-banding", if the visual position falls too
+ * far behind the server's target position (distance > THRESHOLD_GRID), the view instantly teleports
+ * to catch up. Otherwise, it smoothly slides towards the target.</li>
+ * <li><b>Death Animation:</b> Locks a timestamp the moment the player dies to play a sequential
+ * dying animation without blocking the main game loop.</li>
+ * </ul>
  */
 public class PlayerView extends Player {
 
+    /** Maximum allowed distance (in grid cells) between visual and target positions before forcing a teleport. */
     private static final double THRESHOLD_GRID = 1.5;
+
+    /** Base sliding speed. At this rate, crossing one grid tile takes 120 ms. */
     private static final double SLIDE_SPEED_GRID_MS = 1.0 / 120.0;
 
-    /**
-     * Durée d'une frame de marche. Le glissement d'une case dure
-     * TILE / SLIDE_SPEED = 48 / 0.40 = 120 ms. Avec 3 frames à 40 ms
-     * on obtient exactement un cycle complet par case parcourue.
-     */
+    /** Duration of a single walking frame. 3 frames at 40ms = 120ms (exactly one tile slide duration). */
     private static final long   FRAME_DURATION_MS = 40L;
+
+    /** Duration of a single death animation frame. */
     private static final long   DEATH_FRAME_MS    = 150L;
+
+    /** Total number of frames in the death sequence. */
     private static final int    DEATH_FRAMES      = 2;
 
     private final int charId;
@@ -45,18 +47,29 @@ public class PlayerView extends Player {
     private boolean   isWalking   = false;
     private long      lastFrameMs = 0;
 
+    // Visual tracking coordinates (floating point for smooth sub-pixel sliding)
     private double  visualX;
     private double  visualY;
     private double  targetX;
     private double  targetY;
+
     private long    lastUpdateMs = -1L;
     private long    deathStartMs = -1L;
 
-    /** HP au tick précédent — pour détecter un dégât dans update(). */
+    /** Health Points recorded during the previous tick, used to detect damage taken in the current tick. */
     private int  prevHp = -1;
-    /** true si le joueur a pris un dégât depuis le dernier update(). */
+
+    /** Flag indicating if the player took damage between the last tick and the current tick. */
     private boolean damagedThisTick = false;
 
+    /**
+     * Constructs the visual representation of a player.
+     *
+     * @param id     The network ID or local ID of the player.
+     * @param x      Initial X grid coordinate.
+     * @param y      Initial Y grid coordinate.
+     * @param charId The visual character model identifier.
+     */
     public PlayerView(int id, int x, int y, int charId) {
         super(id, x, y);
         this.charId  = charId;
@@ -66,13 +79,14 @@ public class PlayerView extends Player {
         this.targetY = y;
     }
 
-    // -----------------------------------------------------------------------
-    // Surcharges
-    // -----------------------------------------------------------------------
-
     /**
-     * Mise à jour de position autoritaire (serveur ou init).
-     * Infère lastDir depuis le vecteur de déplacement, puis applique le threshold.
+     * Authoritative position update (usually called when receiving data from the server).
+     * This method calculates the trajectory vector to infer which direction the sprite
+     * should face, and applies the threshold logic to determine if the sprite should
+     * slide to the new location or teleport instantly.
+     *
+     * @param gx The new authoritative X grid coordinate.
+     * @param gy The new authoritative Y grid coordinate.
      */
     @Override
     public void setPosition(int gx, int gy) {
@@ -84,18 +98,22 @@ public class PlayerView extends Player {
             visualX = gx;
             visualY = gy;
         } else if (distSq > 0.0001) {
-
-            // Déduire la direction pour orienter le sprite (mode en ligne)
             if (Math.abs(dx) >= Math.abs(dy)) {
                 lastDir = dx > 0 ? Direction.RIGHT : Direction.LEFT;
             } else {
                 lastDir = dy > 0 ? Direction.DOWN : Direction.UP;
             }
         }
+
         targetX = gx;
         targetY = gy;
     }
 
+    /**
+     * Attempts to move the player locally.
+     * If the physics engine (inherited from {@code Player}) allows the move,
+     * this method updates the facing direction and sets the new visual slide target.
+     */
     @Override
     public boolean move(Direction dir, Maze maze, List<Bomb> activeBombs) {
         boolean moved = super.move(dir, maze, activeBombs);
@@ -107,6 +125,14 @@ public class PlayerView extends Player {
         return moved;
     }
 
+    /**
+     * Drops a bomb at the player's current logical location.
+     * <p>
+     * <b>Pedagogical Note - Covariant Return Type:</b> We override the parent method
+     * to return a {@link BombView} instead of a raw {@code Bomb}. Since {@code BombView}
+     * extends {@code Bomb}, this fulfills the parent contract while providing the client
+     * renderer with the visual metadata it needs (like the explosion color variant) without casting.
+     */
     @Override
     public BombView placeBomb(long nowMs) {
         Bomb b = super.placeBomb(nowMs);
@@ -114,16 +140,19 @@ public class PlayerView extends Player {
         return new BombView(getX(), getY(), this, getBombRange(), nowMs, charId % 8);
     }
 
+    /**
+     * Ticks the player's logic and updates their visual sliding interpolation.
+     *
+     * @param nowMs The current system timestamp in milliseconds.
+     */
     @Override
     public void update(long nowMs) {
-        // Détecter si un dégât a été encaissé depuis le dernier tick
         if (prevHp < 0) prevHp = getHp();
         damagedThisTick = getHp() < prevHp;
         prevHp = getHp();
 
         super.update(nowMs);
 
-        // Avance la position visuelle vers la cible
         if (lastUpdateMs >= 0) {
             long deltaMs = nowMs - lastUpdateMs;
             if (deltaMs > 0) {
@@ -145,12 +174,9 @@ public class PlayerView extends Player {
         }
         lastUpdateMs = nowMs;
 
-        // isWalking vrai tant que la position visuelle n'a pas rejoint la cible
         double dvx = targetX - visualX;
         double dvy = targetY - visualY;
         isWalking = dvx * dvx + dvy * dvy > 0.0001;
-
-        // Avance la frame d'animation pendant le glissement
         if (isWalking && nowMs - lastFrameMs >= FRAME_DURATION_MS) {
             spriteFrame = (spriteFrame + 1) % 3;
             lastFrameMs = nowMs;
@@ -159,11 +185,9 @@ public class PlayerView extends Player {
         if (!isAlive() && deathStartMs < 0) deathStartMs = nowMs;
     }
 
-    // -----------------------------------------------------------------------
-    // Accesseurs visuels
-    // -----------------------------------------------------------------------
-
-    /** Mise à jour serveur autoritaire (mode en ligne) : position + PV. */
+    /** * Authoritative synchronization from the server (used in Online mode).
+     * Synchronizes both position and health instantly.
+     */
     public void syncFromServer(int x, int y, int hp) {
         setPosition(x, y);
         setHp(hp);
@@ -173,21 +197,29 @@ public class PlayerView extends Player {
     public Direction getLastDir()    { return lastDir; }
     public int       getSpriteFrame() { return spriteFrame; }
     public boolean   isWalking()      { return isWalking; }
+
+    /** @return The absolute pixel X coordinate for the renderer. */
     public double    getVisualX(int tileSize) { return visualX * tileSize; }
+
+    /** @return The absolute pixel Y coordinate for the renderer. */
     public double    getVisualY(int tileSize) { return visualY * tileSize; }
 
-
+    /**
+     * Calculates the current frame of the death animation based on time since death.
+     * It locks on the final frame (a tombstone or skeleton) once the sequence finishes.
+     */
     public int getDeathFrame(long nowMs) {
         if (deathStartMs < 0) return 0;
         return (int) Math.min(DEATH_FRAMES - 1, (nowMs - deathStartMs) / DEATH_FRAME_MS);
     }
 
-    /** true si le joueur a encaissé un dégât dans le tick courant. */
+    /** @return {@code true} if the player's health decreased during the current update cycle. */
     public boolean wasDamagedThisTick() { return damagedThisTick; }
 
     /**
-     * Retourne true si le sprite doit être affiché cette frame (clignotement
-     * pendant l'invincibilité : visible 100 ms, invisible 100 ms).
+     * Determines if the player sprite should be drawn to the screen this frame.
+     * When the player is invincible (e.g., after taking damage or picking up a star),
+     * this creates a blinking effect by toggling visibility every 100 milliseconds.
      */
     public boolean isVisibleThisFrame(long nowMs) {
         if (!isInvincible()) return true;

@@ -14,7 +14,6 @@
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="fr.sae2026.s4.ajqmgabb.client.controllers.OfflineConfigController">
 
-    <!-- Header -->
     <HBox styleClass="header-bar" alignment="CENTER_LEFT">
         <padding><Insets top="14" right="16" bottom="8" left="16"/></padding>
         <VBox spacing="3">
@@ -24,7 +23,6 @@
         </VBox>
     </HBox>
 
-    <!-- Formulaire -->
     <VBox alignment="CENTER" spacing="14" VBox.vgrow="ALWAYS">
         <padding><Insets top="20" right="60" bottom="20" left="60"/></padding>
 
@@ -62,7 +60,6 @@
 
     </VBox>
 
-    <!-- Footer -->
     <HBox styleClass="footer-bar" alignment="CENTER" spacing="16">
         <padding><Insets top="10" right="16" bottom="10" left="16"/></padding>
         <Button text="Retour" onAction="#goBack" prefWidth="110"/>

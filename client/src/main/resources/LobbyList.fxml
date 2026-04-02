@@ -13,19 +13,16 @@
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="fr.sae2026.s4.ajqmgabb.client.controllers.LobbyListController">
 
-    <!-- Header -->
     <HBox styleClass="header-bar" alignment="CENTER_LEFT">
         <padding><Insets top="12" right="16" bottom="12" left="16"/></padding>
         <Label text="Salons Multijoueurs" styleClass="lbl-section"/>
     </HBox>
 
-    <!-- Liste -->
     <VBox VBox.vgrow="ALWAYS">
         <padding><Insets top="10" right="12" bottom="10" left="12"/></padding>
         <ListView fx:id="lobbyListView" VBox.vgrow="ALWAYS"/>
     </VBox>
 
-    <!-- Footer -->
     <HBox styleClass="footer-bar" alignment="CENTER" spacing="16">
         <padding><Insets top="10" right="16" bottom="10" left="16"/></padding>
         <Button text="Retour au Menu" onAction="#goBack"/>
