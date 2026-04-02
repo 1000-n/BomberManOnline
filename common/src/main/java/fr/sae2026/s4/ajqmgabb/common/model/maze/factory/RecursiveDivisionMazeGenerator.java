@@ -6,53 +6,73 @@ import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
 import java.util.Random;
 
 /**
- * Génère un labyrinthe parfait par division récursive.
- *
- * Principe :
- *  - La grille démarre entièrement ouverte (toutes les cellules et couloirs en FLOOR).
- *  - On divise récursivement l'espace en deux sous-régions par un mur horizontal
- *    ou vertical, en laissant un unique passage aléatoire dans chaque mur.
- *  - Produit des labyrinthes avec une structure "salles reliées par un couloir",
- *    très reconnaissable et très différente du DFS (serpentin) et de Prim (étoilé).
- *
- * Coordonnées :
- *  - Les cellules logiques sont aux positions impaires : cellule (cx,cy) → grille (2cx+1, 2cy+1).
- *  - Les couloirs gauche-droite sont à x pair, y impair : (2cx+2, 2cy+1).
- *  - Les couloirs haut-bas sont à x impair, y pair   : (2cx+1, 2cy+2).
- *  - Les piliers (x pair, y pair) restent toujours WALL.
+ * Generates a perfect maze using the recursive division algorithm.
+ * <p>
+ * Algorithm overview:
+ * <ul>
+ *   <li>The grid starts fully open (all cells and corridors set to {@link CellType#FLOOR}).</li>
+ *   <li>The space is recursively split into two sub-regions by a horizontal or vertical wall,
+ *       with a single random passage left in each wall.</li>
+ *   <li>Produces mazes with a distinct "rooms connected by corridors" structure,
+ *       very different from DFS (winding) and Prim (star-shaped).</li>
+ * </ul>
+ * </p>
+ * <p>
+ * Coordinate conventions:
+ * <ul>
+ *   <li>Logical cells sit at odd positions: cell {@code (cx, cy)} → grid {@code (2cx+1, 2cy+1)}.</li>
+ *   <li>Horizontal corridors (left-right) are at even x, odd y: {@code (2cx+2, 2cy+1)}.</li>
+ *   <li>Vertical corridors (top-bottom) are at odd x, even y: {@code (2cx+1, 2cy+2)}.</li>
+ *   <li>Pillars (even x, even y) always remain {@link CellType#WALL}.</li>
+ * </ul>
+ * </p>
  */
 public class RecursiveDivisionMazeGenerator implements MazeGenerator {
 
+    /** Random number generator used for wall placement and passage selection. */
     private final Random random;
 
+    /**
+     * Constructs a generator with a random seed.
+     */
     public RecursiveDivisionMazeGenerator()          { this.random = new Random(); }
-    public RecursiveDivisionMazeGenerator(long seed) { this.random = new Random(seed); }
 
+
+    /**
+     * Generates a perfect maze using recursive division.
+     * Width and height are adjusted to the nearest odd value to ensure
+     * the logical cell grid aligns correctly with the wall grid.
+     *
+     * @param width       the desired maze width in cells
+     * @param height      the desired maze height in cells
+     * @param playerCount the number of spawn points to place
+     * @return a fully generated {@link Maze}
+     */
     @Override
     public Maze create(int width, int height, int playerCount) {
         int w = toOdd(width);
         int h = toOdd(height);
-        Maze maze = new Maze(w, h); // tout WALL par défaut
+        Maze maze = new Maze(w, h); // all cells start as WALL
 
         int cellCols = (w - 1) / 2;
         int cellRows = (h - 1) / 2;
 
-        // Ouvrir toutes les cellules (x impair, y impair)
+        // Open all logical cells (odd x, odd y)
         for (int cx = 0; cx < cellCols; cx++)
             for (int cy = 0; cy < cellRows; cy++)
                 maze.getCell(toGrid(cx), toGrid(cy)).setType(CellType.FLOOR);
 
-        // Ouvrir tous les couloirs gauche-droite (x pair, y impair)
+        // Open all horizontal corridors between adjacent cells (even x, odd y)
         for (int cx = 0; cx < cellCols - 1; cx++)
             for (int cy = 0; cy < cellRows; cy++)
                 maze.getCell(toGrid(cx) + 1, toGrid(cy)).setType(CellType.FLOOR);
 
-        // Ouvrir tous les couloirs haut-bas (x impair, y pair)
+        // Open all vertical corridors between adjacent cells (odd x, even y)
         for (int cx = 0; cx < cellCols; cx++)
             for (int cy = 0; cy < cellRows - 1; cy++)
                 maze.getCell(toGrid(cx), toGrid(cy) + 1).setType(CellType.FLOOR);
 
-        // Les piliers (x pair, y pair) restent WALL — jamais touchés
+        // Pillars (even x, even y) are never touched and remain WALL
 
         divide(maze, 0, 0, cellCols - 1, cellRows - 1);
 
@@ -61,35 +81,45 @@ public class RecursiveDivisionMazeGenerator implements MazeGenerator {
     }
 
     // -----------------------------------------------------------------------
-    // Division récursive
+    // Recursive division
     // -----------------------------------------------------------------------
 
     /**
-     * Divise la région de cellules [cx1,cy1]→[cx2,cy2].
-     * cx, cy sont des indices de cellules (0-based), pas des coordonnées de grille.
+     * Recursively divides the cell region {@code [cx1,cy1] → [cx2,cy2]} by placing walls.
+     * <p>
+     * {@code cx} and {@code cy} are zero-based cell indices, not grid coordinates.
+     * At each step, the larger dimension is preferred to avoid very narrow bands.
+     * A single corridor is kept open in each wall as the mandatory passage.
+     * </p>
+     *
+     * @param maze the maze being generated
+     * @param cx1  left boundary (inclusive) in cell coordinates
+     * @param cy1  top boundary (inclusive) in cell coordinates
+     * @param cx2  right boundary (inclusive) in cell coordinates
+     * @param cy2  bottom boundary (inclusive) in cell coordinates
      */
     private void divide(Maze maze, int cx1, int cy1, int cx2, int cy2) {
-        int cols = cx2 - cx1 + 1; // nb de colonnes de cellules
-        int rows = cy2 - cy1 + 1; // nb de rangées de cellules
+        int cols = cx2 - cx1 + 1; // number of cell columns in this region
+        int rows = cy2 - cy1 + 1; // number of cell rows in this region
 
-        if (cols < 2 && rows < 2) return; // cellule isolée, rien à diviser
+        if (cols < 2 && rows < 2) return; // single cell — nothing to divide
 
-        // Favoriser la division de la dimension la plus grande (évite les bandes très étroites)
+        // Prefer splitting the larger dimension to avoid very thin strips
         boolean horizontal;
         if (cols < 2)      horizontal = true;
         else if (rows < 2) horizontal = false;
         else               horizontal = random.nextInt(rows + cols) < rows;
 
         if (horizontal) {
-            // Mur horizontal entre les rangées wy et wy+1  (wy ∈ [cy1, cy2-1])
+            // Place a horizontal wall between row wy and wy+1 (wy ∈ [cy1, cy2-1])
             int wy = cy1 + random.nextInt(rows - 1);
-            // Passage : une colonne restée ouverte  (px ∈ [cx1, cx2])
+            // Leave one random column open as the passage (px ∈ [cx1, cx2])
             int px = cx1 + random.nextInt(cols);
 
-            // Fermer tous les couloirs verticaux entre wy et wy+1, sauf le passage
+            // Close all vertical corridors crossing the wall, except at the passage column
             for (int cx = cx1; cx <= cx2; cx++) {
                 if (cx != px) {
-                    // Couloir entre cellule (cx, wy) et (cx, wy+1) → grille (2cx+1, 2wy+2)
+                    // Corridor between cell (cx, wy) and (cx, wy+1) sits at grid (2cx+1, 2wy+2)
                     maze.getCell(toGrid(cx), toGrid(wy) + 1).setType(CellType.WALL);
                 }
             }
@@ -98,15 +128,15 @@ public class RecursiveDivisionMazeGenerator implements MazeGenerator {
             divide(maze, cx1, wy + 1, cx2, cy2);
 
         } else {
-            // Mur vertical entre les colonnes wx et wx+1  (wx ∈ [cx1, cx2-1])
+            // Place a vertical wall between column wx and wx+1 (wx ∈ [cx1, cx2-1])
             int wx = cx1 + random.nextInt(cols - 1);
-            // Passage : une rangée restée ouverte  (py ∈ [cy1, cy2])
+            // Leave one random row open as the passage (py ∈ [cy1, cy2])
             int py = cy1 + random.nextInt(rows);
 
-            // Fermer tous les couloirs horizontaux entre wx et wx+1, sauf le passage
+            // Close all horizontal corridors crossing the wall, except at the passage row
             for (int cy = cy1; cy <= cy2; cy++) {
                 if (cy != py) {
-                    // Couloir entre cellule (wx, cy) et (wx+1, cy) → grille (2wx+2, 2cy+1)
+                    // Corridor between cell (wx, cy) and (wx+1, cy) sits at grid (2wx+2, 2cy+1)
                     maze.getCell(toGrid(wx) + 1, toGrid(cy)).setType(CellType.WALL);
                 }
             }
@@ -117,11 +147,23 @@ public class RecursiveDivisionMazeGenerator implements MazeGenerator {
     }
 
     // -----------------------------------------------------------------------
-    // Utilitaires
+    // Utilities
     // -----------------------------------------------------------------------
 
-    /** Convertit un indice de cellule en coordonnée de grille (toujours impaire). */
+    /**
+     * Converts a zero-based cell index to its corresponding odd grid coordinate.
+     *
+     * @param i the cell index
+     * @return the grid coordinate {@code 2i + 1}
+     */
     private static int toGrid(int i) { return 2 * i + 1; }
 
+    /**
+     * Ensures the value is odd, as required by the logical cell grid.
+     * If the value is even, it is incremented by 1.
+     *
+     * @param n the dimension to adjust
+     * @return the nearest odd value greater than or equal to {@code n}
+     */
     private static int toOdd(int n) { return n % 2 == 0 ? n + 1 : n; }
 }
