@@ -6,7 +6,13 @@ import fr.sae2026.s4.ajqmgabb.server.game.GameSession;
 import fr.sae2026.s4.ajqmgabb.server.lobby.Lobby;
 import fr.sae2026.s4.ajqmgabb.server.network.ClientHandler;
 
-/** Commande PLAYER_MOVE : enfile le déplacement dans la boucle de jeu. */
+/**
+ * Handles {@link fr.sae2026.s4.ajqmgabb.common.network.MessageType#PLAYER_MOVE} messages.
+ * <p>
+ * Enqueues the movement direction onto the game session's lock-free input queue.
+ * The actual collision and position update happen on the next game-loop tick,
+ * keeping all physics logic strictly on the game-loop thread.
+ */
 public class PlayerMoveCommand implements MessageCommand {
 
     @Override

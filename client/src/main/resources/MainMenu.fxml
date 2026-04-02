@@ -13,20 +13,16 @@
            xmlns:fx="http://javafx.com/fxml/1"
            fx:controller="fr.sae2026.s4.ajqmgabb.client.controllers.MainMenuController">
 
-    <!-- Fond vidéo — recadrage et viewport gérés par le contrôleur -->
     <MediaView fx:id="videoView" fitWidth="610" fitHeight="730" preserveRatio="false"/>
 
-    <!-- Vignette : fondu sombre en haut et en bas -->
     <Region mouseTransparent="true" styleClass="vignette-overlay"/>
 
-    <!-- Titre flottant en haut -->
     <VBox alignment="TOP_CENTER" style="-fx-background-color: transparent;" mouseTransparent="true">
         <padding><Insets top="60"/></padding>
         <Label text="BOMBERMAN" styleClass="lbl-title-main"/>
         <Label text="MULTIJOUEUR · TEMPS RÉEL" styleClass="lbl-subtitle-main"/>
     </VBox>
 
-    <!-- Carte boutons centrée en bas -->
     <VBox alignment="BOTTOM_CENTER" style="-fx-background-color: transparent;">
         <padding><Insets bottom="80"/></padding>
         <VBox alignment="CENTER" spacing="12" styleClass="menu-card">

@@ -16,23 +16,19 @@
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="fr.sae2026.s4.ajqmgabb.client.controllers.WaitingRoomController">
 
-    <!-- Header -->
     <HBox styleClass="header-bar" alignment="CENTER_LEFT">
         <padding><Insets top="12" right="16" bottom="12" left="16"/></padding>
         <Label fx:id="arenaTitle" text="Salon d'attente" styleClass="lbl-section"/>
     </HBox>
 
-    <!-- Main content : joueurs + chat -->
     <HBox spacing="10" VBox.vgrow="ALWAYS">
         <padding><Insets top="10" right="12" bottom="10" left="12"/></padding>
 
-        <!-- Panneau joueurs -->
         <VBox spacing="6" prefWidth="190" HBox.hgrow="NEVER">
             <Label text="Joueurs" styleClass="lbl-field"/>
             <ListView fx:id="playerListView" VBox.vgrow="ALWAYS"/>
         </VBox>
 
-        <!-- Panneau chat -->
         <VBox spacing="6" HBox.hgrow="ALWAYS">
             <Label text="Chat" styleClass="lbl-field"/>
             <TextArea fx:id="chatArea" editable="false" wrapText="true" VBox.vgrow="ALWAYS"/>
@@ -44,11 +40,9 @@
         </VBox>
     </HBox>
 
-    <!-- Countdown -->
     <Label fx:id="countdownLabel" alignment="CENTER" maxWidth="1.7976931348623157E308"
            styleClass="lbl-countdown" text=""/>
 
-    <!-- Footer : quitter / thème / prêt -->
     <HBox styleClass="footer-bar" alignment="CENTER" spacing="10">
         <padding><Insets top="10" right="16" bottom="10" left="16"/></padding>
         <Button text="Quitter le salon" onAction="#leaveRoom"/>

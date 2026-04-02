@@ -10,9 +10,15 @@ import fr.sae2026.s4.ajqmgabb.server.network.ClientHandler;
 import java.util.stream.Collectors;
 
 /**
- * Commande LEAVE_LOBBY : retire le joueur de son salon courant.
- * Diffuse le nouvel état du salon aux membres restants,
- * puis renvoie la liste des salons au joueur qui part.
+ * Handles {@link fr.sae2026.s4.ajqmgabb.common.network.MessageType#LEAVE_LOBBY} messages.
+ * <p>
+ * Removes the sender from their current lobby, then:
+ * <ul>
+ *   <li>Deletes the lobby if it becomes empty.</li>
+ *   <li>Otherwise notifies remaining members of the updated roster.</li>
+ * </ul>
+ * Finally, the sender's {@code lobbyId} is cleared and the global lobby list
+ * is broadcast to all clients in the main menu (including the leaving player).
  */
 public class LeaveLobbyCommand implements MessageCommand {
 
@@ -37,8 +43,6 @@ public class LeaveLobbyCommand implements MessageCommand {
         }
 
         sender.setLobbyId(null);
-
-        // Actualise la liste des salons pour tous les clients qui viennent de partir
         sender.getServer().broadcastLobbyList();
     }
 }

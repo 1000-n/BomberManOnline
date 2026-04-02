@@ -33,6 +33,12 @@ import javafx.util.StringConverter;
 
 import java.io.IOException;
 
+/**
+ * Controller for the waiting room interface in the multiplayer mode.
+ * This class manages the lobby state, displaying the list of connected players,
+ * handling the ready status, managing the chat, and listening for the game start countdown.
+ * It acts as a NetworkObserver to react to incoming server messages in real-time.
+ */
 public class WaitingRoomController implements NetworkObserver {
 
     @FXML private Label    arenaTitle;
@@ -46,10 +52,27 @@ public class WaitingRoomController implements NetworkObserver {
     private final SpriteLoader sprites = new SpriteLoader();
     private boolean isReady = false;
     private static LobbyUpdateMessage initialData;
+
+    /**
+     * Injects the initial lobby data before the scene is fully loaded.
+     * This static method is used as a temporary "mailbox" to pass the first LobbyUpdateMessage
+     * from the previous controller (e.g., LobbyListController) to this one. This ensures
+     * the UI is immediately populated upon initialization without visual delays.
+     *
+     * @param msg The initial update message containing the lobby state and player list.
+     */
     public static void setInitialData(LobbyUpdateMessage msg) {
         initialData = msg;
     }
 
+    /**
+     * Initializes the JavaFX controller.
+     * This method is automatically called after the FXML file has been loaded.
+     * It sets up the custom cell factory for the player list to display character icons,
+     * populates the theme selection combo box, and registers this controller to listen
+     * to network events. If initial data is present, it processes it immediately;
+     * otherwise, it requests the current state from the server.
+     */
     @FXML
     public void initialize() {
         arenaTitle.setText("Salon d'attente");
@@ -58,6 +81,7 @@ public class WaitingRoomController implements NetworkObserver {
         if (countdownLabel != null) countdownLabel.setText("");
         isReady = false;
         readyButton.setStyle("");
+
         playerListView.setCellFactory(lv -> new ListCell<>() {
             private final ImageView icon  = new ImageView();
             private final Label     label = new Label();
@@ -78,7 +102,7 @@ public class WaitingRoomController implements NetworkObserver {
                 setGraphic(box);
             }
         });
-        // Thème graphique
+
         themeCombo.getItems().addAll(ThemeRegistry.getInstance().all());
         themeCombo.setConverter(new StringConverter<>() {
             @Override public String toString(ThemePack t) { return t == null ? "" : t.label(); }
@@ -91,10 +115,17 @@ public class WaitingRoomController implements NetworkObserver {
             updateLobbyUI(initialData);
             initialData = null;
         } else {
-            // Retour depuis une partie : demande l'état courant au serveur
             NetworkManager.getInstance().send(new RequestLobbyStateMessage());
         }
     }
+
+    /**
+     * Updates the user interface with the latest lobby state.
+     * It refreshes the lobby ID title and completely rebuilds the player list view
+     * to reflect the currently connected players and their respective "ready" status.
+     *
+     * @param msgInfo The message containing the latest arrays of player pseudos and ready flags.
+     */
     private void updateLobbyUI(LobbyUpdateMessage msgInfo) {
         arenaTitle.setText("Arène ID : " + msgInfo.getLobbyId());
         playerListView.getItems().clear();
@@ -106,18 +137,24 @@ public class WaitingRoomController implements NetworkObserver {
         }
     }
 
-
+    /**
+     * Handles incoming network messages from the server.
+     * Because network messages arrive on a background thread, all UI updates inside
+     * this method are wrapped in {@code Platform.runLater} to ensure thread safety.
+     * This method dispatches actions based on the message type (e.g., updating the lobby,
+     * showing the countdown, appending chat messages, or launching the game).
+     *
+     * @param message The network message received from the server.
+     */
     @Override
     public void onMessage(Message message) {
         Platform.runLater(() -> {
             if (message instanceof LobbyUpdateMessage msg) {
-                // Un LobbyUpdate peut arriver pendant un countdown annulé → on reset le label
                 countdownLabel.setText("");
                 readyButton.setDisable(false);
                 updateLobbyUI(msg);
             } else if (message instanceof CountdownMessage msg) {
                 countdownLabel.setText("Démarrage dans " + msg.getSecondsLeft() + " s...");
-                // Le bouton reste actif : le joueur peut encore se déprêter pour annuler
             } else if (message instanceof ChatMessage msg) {
                 chatArea.appendText("[" + msg.getSenderPseudo() + "] : " + msg.getContent() + "\n");
             } else if (message instanceof GameInitMessage msg) {
@@ -132,6 +169,11 @@ public class WaitingRoomController implements NetworkObserver {
         });
     }
 
+    /**
+     * Reads the text from the chat input field and sends it to the server.
+     * If the input is empty or contains only whitespace, the action is ignored.
+     * The input field is automatically cleared after a successful send.
+     */
     @FXML
     private void sendMessage() {
         String text = chatInput.getText().trim();
@@ -141,6 +183,12 @@ public class WaitingRoomController implements NetworkObserver {
         }
     }
 
+    /**
+     * Toggles the local player's "ready" state for the game.
+     * It visually updates the button's background color to provide immediate feedback,
+     * and sends a {@link PlayerReadyMessage} to the server to synchronize the state
+     * with other clients.
+     */
     @FXML
     private void toggleReady() {
         isReady = !isReady;
@@ -152,6 +200,14 @@ public class WaitingRoomController implements NetworkObserver {
         NetworkManager.getInstance().send(new PlayerReadyMessage());
     }
 
+    /**
+     * Handles the process of leaving the current waiting room.
+     * To prevent network race conditions, it first transitions the scene back to the Lobby List,
+     * then unregisters this controller from the network observer list, and finally
+     * sends the {@link LeaveLobbyMessage} to notify the server.
+     *
+     * @throws IOException If the FXML file for the Lobby List scene cannot be loaded.
+     */
     @FXML
     private void leaveRoom() throws IOException {
         App.setRoot("LobbyList");

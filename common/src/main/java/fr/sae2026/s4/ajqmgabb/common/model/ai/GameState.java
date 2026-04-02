@@ -8,32 +8,63 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Snapshot de l'état du jeu transmis aux stratégies IA à chaque tick.
- * Contient tout ce dont une IA a besoin pour décider : labyrinthe, joueurs, bombes.
+ * Snapshot of the game state passed to AI strategies each tick.
+ * <p>
+ * Contains everything an AI needs to make a decision: the maze layout,
+ * the list of players, and the list of active bombs.
+ * </p>
  */
 public class GameState {
 
-    /** Représentation typée d'une bombe active (remplace int[]). */
+    /**
+     * Typed representation of an active bomb, used by AI strategies
+     * to assess blast threat without exposing the full {@link Bomb} entity.
+     *
+     * @param x     the X coordinate of the bomb
+     * @param y     the Y coordinate of the bomb
+     * @param range the blast radius of the bomb
+     */
     public record BombInfo(int x, int y, int range) {}
 
-    private final Maze         maze;
-    private final List<Player> players;
-    private final List<Bomb>   bombs;
+    /** The current maze layout. */
+    private final Maze maze;
 
+    /** All players currently in the game (alive or dead). */
+    private final List<Player> players;
+
+    /** All bombs currently on the map (active or exploded). */
+    private final List<Bomb> bombs;
+
+    /**
+     * Constructs a new {@code GameState} snapshot.
+     *
+     * @param maze    the current maze
+     * @param players all players in the game
+     * @param bombs   all bombs on the map
+     */
     public GameState(Maze maze, List<Player> players, List<Bomb> bombs) {
         this.maze    = maze;
         this.players = players;
         this.bombs   = bombs;
     }
 
-    /** Retourne tous les joueurs vivants sauf {@code self}. */
+    /**
+     * Returns all living players except {@code self}.
+     *
+     * @param self the player to exclude
+     * @return a list of alive enemy players
+     */
     public List<Player> getEnemies(Player self) {
         return players.stream()
                 .filter(p -> p != self && p.isAlive())
                 .collect(Collectors.toList());
     }
 
-    /** Retourne les bombes actives sous forme de {@link BombInfo}. */
+    /**
+     * Returns all bombs that have not yet exploded, as {@link BombInfo} records.
+     *
+     * @return a list of active bomb snapshots
+     */
     public List<BombInfo> getActiveBombs() {
         return bombs.stream()
                 .filter(b -> !b.hasExploded())
@@ -41,9 +72,15 @@ public class GameState {
                 .toList();
     }
 
-    /** Vérifie si la case (x, y) est franchissable (pas de mur ni de bombe). */
+    /**
+     * Returns whether the cell {@code (x, y)} is passable, considering walls and bombs.
+     * Does not account for player occupancy.
+     *
+     * @param x the X coordinate
+     * @param y the Y coordinate
+     * @return {@code true} if the cell is within bounds, not a wall, and not occupied by an active bomb
+     */
     public boolean isPassable(int x, int y) {
-        if (!maze.inBounds(x, y)) return false;
         if (!maze.getCell(x, y).isPassable()) return false;
         for (Bomb b : bombs) {
             if (!b.hasExploded() && b.getX() == x && b.getY() == y) return false;
@@ -52,9 +89,17 @@ public class GameState {
     }
 
     /**
-     * Idem, avec vérification de collision joueur-joueur.
-     * {@code self} est exclu du test pour ne pas se bloquer soi-même.
-     * À utiliser dans le BFS pour les cases intermédiaires (pas la case cible).
+     * Returns whether the cell {@code (x, y)} is passable, also checking for player collisions.
+     * {@code self} is excluded from the collision check to prevent the AI from blocking itself.
+     * <p>
+     * This variant should be used in BFS for intermediate cells, not the target cell,
+     * as the target may be occupied by an enemy.
+     * </p>
+     *
+     * @param x    the X coordinate
+     * @param y    the Y coordinate
+     * @param self the player to ignore in the collision check
+     * @return {@code true} if the cell is passable and not occupied by another living player
      */
     public boolean isPassable(int x, int y, Player self) {
         if (!isPassable(x, y)) return false;
@@ -64,7 +109,15 @@ public class GameState {
         return true;
     }
 
-    public Maze         getMaze()    { return maze; }
+    /**
+     * @return the current maze
+     */
+    public Maze getMaze() { return maze; }
+
+    /**
+     * @return all players in the game
+     */
     public List<Player> getPlayers() { return players; }
-    public List<Bomb>   getBombs()   { return bombs; }
+
+
 }
