@@ -7,7 +7,6 @@ import fr.sae2026.s4.ajqmgabb.common.model.ai.SurvivalStrategy;
 import fr.sae2026.s4.ajqmgabb.common.model.entity.Player;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Cell;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.Maze;
-import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.GenerationAlgorithm;
 import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.MazeFactory;
 import fr.sae2026.s4.ajqmgabb.common.network.CountdownMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.GameInitMessage;
@@ -50,8 +49,6 @@ public class PlayerReadyCommand implements MessageCommand {
     /** Display names shown to human players for each AI slot. */
     private static final String[] AI_NAMES   = {"IA-Agressive", "IA-Survie", "IA-Mixte"};
 
-    // TODO: make the generation algorithm dynamically configurable (lobby setting)
-    private static final GenerationAlgorithm ALGO = GenerationAlgorithm.DFS;
 
     @Override
     public void execute(Message message, ClientHandler sender) {
@@ -137,7 +134,7 @@ public class PlayerReadyCommand implements MessageCommand {
     private void sendGameInit(Lobby lobby, fr.sae2026.s4.ajqmgabb.server.network.BombermanServer server) {
         List<ClientHandler> handlers     = lobby.getPlayers();
         int                 totalPlayers = handlers.size() + lobby.getAiCount();
-        Maze maze = MazeFactory.createMaze(lobby.getWidth(), lobby.getHeight(), totalPlayers, ALGO);
+        Maze maze = MazeFactory.createMaze(lobby.getWidth(), lobby.getHeight(), totalPlayers, lobby.getAlgorithm());
 
         // Serialise the cell grid as a flat byte[] in row-major order.
         // Index formula: y * width + x  (x varies fast inside the inner loop)

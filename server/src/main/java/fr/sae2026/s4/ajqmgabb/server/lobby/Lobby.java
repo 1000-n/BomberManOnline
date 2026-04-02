@@ -1,5 +1,6 @@
 package fr.sae2026.s4.ajqmgabb.server.lobby;
 
+import fr.sae2026.s4.ajqmgabb.common.model.maze.factory.GenerationAlgorithm;
 import fr.sae2026.s4.ajqmgabb.common.network.LobbyUpdateMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.Message;
 import fr.sae2026.s4.ajqmgabb.server.game.GameSession;
@@ -34,9 +35,10 @@ public class Lobby {
     private volatile LobbyState  state          = LobbyState.WAITING;
     private volatile GameSession gameSession;
     private volatile Thread      countdownThread;
-    private int aiCount = 0;
-    private int width = 15;
-    private int height = 15;
+    private int                 aiCount    = 0;
+    private int                 width      = 15;
+    private int                 height     = 15;
+    private GenerationAlgorithm algorithm  = GenerationAlgorithm.DFS;
 
     /**
      * @param id   unique lobby identifier (short UUID prefix)
@@ -62,6 +64,9 @@ public class Lobby {
     public void        setWidth(int width)            { this.width = width; }
     public int         getHeight()                    { return height; }
     public void        setHeight(int height)          { this.height = height; }
+    /** @return the maze generation algorithm chosen when creating this lobby */
+    public GenerationAlgorithm getAlgorithm()                        { return algorithm; }
+    public void                setAlgorithm(GenerationAlgorithm algo) { this.algorithm = algo; }
 
     public void setCountdownThread(Thread t) { this.countdownThread = t; }
 
@@ -76,6 +81,18 @@ public class Lobby {
         if (players.size() >= MAX_PLAYERS || state != LobbyState.WAITING) return false;
         players.add(player);
         return true;
+    }
+
+    /**
+     * Called by the server when a client's socket closes unexpectedly.
+     * Delegates to {@link #removePlayer} for cleanup; provides a semantic distinction
+     * from a voluntary {@code LEAVE_LOBBY} message so future disconnect-specific
+     * logic (e.g. notifying the game session) can be added here.
+     *
+     * @param player the disconnected client
+     */
+    public void handlePlayerDisconnect(ClientHandler player) {
+        removePlayer(player);
     }
 
     /**

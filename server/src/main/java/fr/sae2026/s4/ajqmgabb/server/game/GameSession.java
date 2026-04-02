@@ -381,7 +381,8 @@ public class GameSession extends Thread {
         for (int i = 0; i < players.size(); i++) {
             Player p = players.get(i);
             pArr[i] = new GameStateMessage.PlayerState(
-                    p.getId(), p.getX(), p.getY(), p.getHp(), p.isAlive(), p.getAvailableBombs());
+                    p.getId(), p.getX(), p.getY(), p.getHp(), p.isAlive(),
+                    p.getAvailableBombs(), p.isSpeedBoosted(), p.isInvincible());
         }
         GameStateMessage.BombState[] bArr = new GameStateMessage.BombState[activeBombs.size()];
         for (int i = 0; i < activeBombs.size(); i++) {
@@ -391,7 +392,8 @@ public class GameSession extends Thread {
             bArr[i] = new GameStateMessage.BombState(
                     i, b.getX(), b.getY(), Math.max(0, remaining));
         }
-        return new GameStateMessage(pArr, bArr);
+        // Power-ups and nuclear bomb are not yet tracked in GameSession — pass empty/null
+        return new GameStateMessage(pArr, bArr, new GameStateMessage.PowerUpState[0], null);
     }
 
     // -----------------------------------------------------------------------

@@ -2,6 +2,7 @@ package fr.sae2026.s4.ajqmgabb.server.lobby;
 
 import fr.sae2026.s4.ajqmgabb.common.network.LobbyListMessage;
 import fr.sae2026.s4.ajqmgabb.common.network.LobbyListMessage.LobbyEntry;
+import fr.sae2026.s4.ajqmgabb.server.network.BombermanServer;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -15,7 +16,17 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class LobbyManager {
 
-    private final Map<String, Lobby> lobbies = new ConcurrentHashMap<>();
+    private final Map<String, Lobby>  lobbies = new ConcurrentHashMap<>();
+    private final BombermanServer     server;
+
+    /**
+     * @param server the owning server, kept for callbacks such as broadcasting the lobby list
+     */
+    public LobbyManager(BombermanServer server) {
+        this.server = server;
+    }
+
+    public BombermanServer getServer() { return server; }
 
     /**
      * Creates a new lobby with an auto-generated 8-character ID.

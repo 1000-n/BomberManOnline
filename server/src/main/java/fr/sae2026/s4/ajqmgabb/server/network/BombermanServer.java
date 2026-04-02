@@ -19,7 +19,7 @@ import java.util.List;
  * Also owns the {@link UdpGameBroadcaster} (UDP port = TCP port + 1) and the
  * {@link LobbyManager}. Both are long-lived and shared across all handlers.
  * <p>
- * The client list is backed by {@link Collections#synchronizedList} so that
+ * The client list is backed by {@link Collections#synchronizedList(List)} so that
  * {@link #removeClient} and {@link #broadcastLobbyList} can iterate safely
  * from different handler threads.
  */
