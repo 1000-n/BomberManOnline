@@ -10,10 +10,10 @@ import java.util.List;
 /**
  * La dynamite nucléaire.
  *
- * Spawne près du centre de la map. Elle est déclenchée dès qu'un joueur
- * marche dessus. Un compte à rebours de {@value #COUNTDOWN_MS} ms démarre
- * alors. À l'expiration, elle détruit un cercle couvrant ~40 % de la surface
- * de la map et tue (ou endommage fortement) tout joueur dans le rayon.
+ * Spawne automatiquement au centre exact de la map après 3 minutes de jeu.
+ * Elle est déclenchée dès qu'un joueur marche dessus. Un compte à rebours
+ * de {@value #COUNTDOWN_MS} ms démarre alors. À l'expiration, elle détruit
+ * un cercle couvrant ~60 % de la surface de la map et tue tout joueur dans le rayon.
  *
  * Cycle de vie :
  *   tryActivate()  — appelé chaque tick ; déclenche si un joueur est dessus
@@ -114,10 +114,10 @@ public class NuclearBomb {
     }
 
     /**
-     * Rayon (en cases) pour couvrir ≈40 % de la surface : π·r² = 0.4·W·H.
+     * Rayon (en cases) pour couvrir ≈60 % de la surface : π·r² = 0.6·W·H.
      */
     private int computeRadius(int w, int h) {
-        return (int) Math.round(Math.sqrt(0.4 * w * h / Math.PI));
+        return (int) Math.round(Math.sqrt(0.6 * w * h / Math.PI));
     }
 
     // -----------------------------------------------------------------------

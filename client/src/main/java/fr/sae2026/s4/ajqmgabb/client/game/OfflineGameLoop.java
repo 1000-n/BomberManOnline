@@ -61,8 +61,9 @@ public class OfflineGameLoop extends GameLoop {
     private final InputHandler        input      = new InputHandler();
 
     private NuclearBomb nuclearBomb;
-    private long lastAiTickNs      = 0;
+    private long lastAiTickNs       = 0;
     private long lastPowerUpSpawnMs = 0; // 0 = premier spawn dès le premier tick éligible
+    private long gameStartMs        = 0; // set on the first tick
 
     /** Intervalle entre deux spawns (ms). Fixe : 15 s. */
     private static final long POWERUP_SPAWN_INTERVAL_MS = 15_000L;
@@ -134,10 +135,7 @@ public class OfflineGameLoop extends GameLoop {
     // -----------------------------------------------------------------------
 
     private void spawnNuclearBomb() {
-        if (new Random().nextDouble() < 0.30) {
-            nuclearBomb = NuclearBomb.spawnAtCenter(maze);
-        }
-        // sinon nuclearBomb reste null — le renderer et updateNuclearBomb gèrent null
+        // Nuclear bomb now spawns automatically after 3 minutes — nothing to do at init
     }
 
 
@@ -276,6 +274,11 @@ public class OfflineGameLoop extends GameLoop {
     }
 
     private void updateNuclearBomb(long nowMs) {
+        if (gameStartMs == 0) gameStartMs = nowMs;
+        // Spawn the nuclear bomb at exactly 3 minutes, always at map centre
+        if (nuclearBomb == null && nowMs - gameStartMs >= 180_000L) {
+            nuclearBomb = NuclearBomb.spawnAtCenter(maze);
+        }
         if (nuclearBomb == null || nuclearBomb.hasExploded()) return;
         boolean wasActivated = nuclearBomb.isActivated();
         nuclearBomb.tryActivate(allPlayers, nowMs);

@@ -56,6 +56,7 @@ public class GameSession extends Thread {
 
     private int  bombIdCounter = 0;
     private long frameNumber   = 0;
+    private long gameStartMs   = 0; // set at the very first tick
 
     private final UdpGameBroadcaster udpBroadcaster; // nullable — null = pas d'UDP
 
@@ -129,7 +130,6 @@ public class GameSession extends Thread {
 
     @Override
     public void run() {
-        if (RNG.nextDouble() < 0.30) nuclearBomb = NuclearBomb.spawnAtCenter(maze);
         Logger.getInstance().info("Partie démarrée : « " + lobby.getName() + " »");
         try {
             while (!Thread.currentThread().isInterrupted()) {
@@ -229,6 +229,11 @@ public class GameSession extends Thread {
     }
 
     private void updateNuclearBomb(long nowMs) {
+        if (gameStartMs == 0) gameStartMs = nowMs;
+        // Spawn the nuclear bomb at exactly 3 minutes, always at map centre
+        if (nuclearBomb == null && nowMs - gameStartMs >= 180_000L) {
+            nuclearBomb = NuclearBomb.spawnAtCenter(maze);
+        }
         if (nuclearBomb == null || nuclearBomb.hasExploded()) return;
         nuclearBomb.tryActivate(players, nowMs);
         List<int[]> cells = nuclearBomb.update(nowMs, maze, players);
