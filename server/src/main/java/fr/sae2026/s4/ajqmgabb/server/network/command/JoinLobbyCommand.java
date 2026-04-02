@@ -10,7 +10,16 @@ import fr.sae2026.s4.ajqmgabb.server.network.ClientHandler;
 
 import java.util.stream.Collectors;
 
-/** Commande JOIN_LOBBY : crée ou rejoint un salon, diffuse la mise à jour. */
+/**
+ * Handles {@link fr.sae2026.s4.ajqmgabb.common.network.MessageType#JOIN_LOBBY} messages.
+ * <p>
+ * Depending on the {@code isCreateNew} flag in the message, either creates a new lobby
+ * (with optional AI count and map dimensions) or joins an existing one by ID.
+ * <p>
+ * If the join fails (lobby full, not found, or not in {@link LobbyState#WAITING}),
+ * the client receives a refreshed lobby list instead of an error message so it
+ * can update its UI immediately.
+ */
 public class JoinLobbyCommand implements MessageCommand {
 
     @Override
@@ -20,6 +29,7 @@ public class JoinLobbyCommand implements MessageCommand {
         Lobby            lobby;
 
         if (msg.isCreateNew()) {
+            // Fall back to "<pseudo>'s lobby" if the client sent an empty name
             String name = msg.getLobbyName().isEmpty()
                     ? sender.getPseudo() + "'s lobby"
                     : msg.getLobbyName();
@@ -34,7 +44,7 @@ public class JoinLobbyCommand implements MessageCommand {
         }
 
         if (lobby == null || !lobby.addPlayer(sender)) {
-            // Salon introuvable ou plein : renvoyer la liste à jour à ce joueur
+            // Lobby not found or full: send a refreshed list so the client can update its UI
             sender.send(manager.buildLobbyListMessage());
             return;
         }

@@ -19,24 +19,31 @@ import javafx.stage.Stage;
 import java.io.IOException;
 
 /**
- * Point d'entrée JavaFX.
- *
- * Responsabilités limitées :
- *  - Cycle de vie de l'application (start)
- *  - Navigation entre vues FXML ({@link #setRoot})
- *  - API statique de lancement des boucles de jeu
- *  - Affichage de l'écran de fin de partie
- *
- * Toute logique de jeu est déléguée aux {@link GameLoop} créées par {@link GameLoopFactory}.
+ * The primary JavaFX Application entry point and view coordinator.
+ * <p>
+ * This class follows the <b>Mediator Pattern</b>, acting as a central hub for navigating
+ * between different FXML menus and the active game session. It is responsible for:
+ * <ul>
+ * <li>Managing the global JavaFX {@link Stage} and {@link Scene}.</li>
+ * <li>Handling window resizing logic to accommodate different maze sizes.</li>
+ * <li>Persisting the "Last Known Configuration" to allow for quick "Replay" functionality.</li>
+ * <li>Coordinating the transition between Menu states and Game states.</li>
+ * </ul>
+ * <p>
+ * <b>Architectural Note:</b> To keep the code decoupled, this class performs no game logic itself.
+ * Instead, it delegates all gameplay execution to {@link GameLoop} instances provided by
+ * the {@link GameLoopFactory}.
  */
 public class App extends Application {
 
     private static Scene    scene;
     private static Stage    mainStage;
     private static App      instance;
+
+    /** The currently active game loop. Null if the user is in a menu. */
     private static GameLoop currentLoop;
 
-    // Dernière config locale — pour la fonctionnalité "Relancer"
+    // --- Last Local Configuration (Persistence for the "Restart" button) ---
     private static int                 lastWidth      = 15;
     private static int                 lastHeight     = 15;
     private static int                 lastHumanCount = 1;
@@ -45,34 +52,53 @@ public class App extends Application {
     private static GenerationAlgorithm lastAlgo       = GenerationAlgorithm.DFS;
 
     // -----------------------------------------------------------------------
-    // Cycle de vie JavaFX
+    // JavaFX Lifecycle
     // -----------------------------------------------------------------------
 
+    /**
+     * Initializes the main application window.
+     * <p>
+     * <b>Optimization:</b> This method spawns a background thread to pre-load
+     * the {@link AudioManager}. Pre-loading sounds at startup prevents the game
+     * from stuttering (freezing) the first time a bomb explodes or a player moves.
+     */
     @Override
     public void start(Stage stage) throws Exception {
         instance  = this;
         mainStage = stage;
-        // Pré-chargement de tous les sons dès le lancement (évite tout freeze en jeu)
+
+        // Asynchronous audio pre-loading
         new Thread(() -> AudioManager.getInstance(), "audio-preload").start();
+
+        // Load the initial menu
         scene = new Scene(loadFXML("MainMenu"), 610, 730);
         stage.setTitle("Bomberman - Launcher");
         stage.setScene(scene);
         stage.setResizable(false);
+
+        // Clean cleanup on window close
         stage.setOnCloseRequest(e -> {
             NetworkManager.getInstance().disconnect();
             AudioManager.getInstance().stop();
         });
+
         stage.show();
         resizeStage(610, 730);
     }
 
     // -----------------------------------------------------------------------
-    // Navigation FXML
+    // Navigation and View Management
     // -----------------------------------------------------------------------
 
+    /**
+     * Replaces the current scene content with a new FXML view.
+     * @param fxml The name of the FXML file (without extension) in the resources folder.
+     */
     public static void setRoot(String fxml) throws IOException {
         Parent root = loadFXML(fxml);
         scene.setRoot(root);
+
+        // Standard menu size vs. dynamic content size
         if ("MainMenu".equals(fxml)) {
             resizeStage(610, 730);
         } else {
@@ -82,7 +108,7 @@ public class App extends Application {
         }
     }
 
-    /** Remplace la racine de la scène par un nœud JavaFX (mode jeu). */
+    /** Overrides the scene root directly (used by the GameRenderer to display the canvas). */
     public static void setSceneRoot(Parent root) {
         scene.setRoot(root);
     }
@@ -91,8 +117,11 @@ public class App extends Application {
     public static Stage getMainStage(){ return mainStage; }
 
     /**
-     * Redimensionne la fenêtre en tenant compte des décorations OS.
-     * Doit être appelé après que la scène soit affichée (enveloppé dans Platform.runLater).
+     * Adjusts the Stage size based on the content, accounting for OS-specific window borders.
+     * <p>
+     * <b>Pedagogical Note:</b> This uses {@code Platform.runLater()} to ensure the resize
+     * happens after JavaFX has finished its current layout pass, avoiding visual flickering
+     * or incorrect window dimensions.
      */
     public static void resizeStage(double contentWidth, double contentHeight) {
         Platform.runLater(() -> {
@@ -111,57 +140,82 @@ public class App extends Application {
     }
 
     // -----------------------------------------------------------------------
-    // API statique pour les contrôleurs
+    // Gameplay Entry Points (Static API)
     // -----------------------------------------------------------------------
 
+    /** Starts a local offline match against AI. */
     public static void launchLocalGame(int width, int height, int humanCount, int aiCount,
                                        String iaType, GenerationAlgorithm algo) {
         if (instance == null) return;
+
+        // Store config for the "Restart" feature
         lastWidth = width; lastHeight = height;
         lastHumanCount = humanCount; lastAiCount = aiCount;
         lastIaType = iaType; lastAlgo = algo;
+
         switchLoop(GameLoopFactory.createOffline(width, height, humanCount, aiCount, iaType, algo));
     }
 
+    /** Re-launches a local game using the settings from the previous match. */
     public static void relancerPartieLocale() {
         if (instance == null) return;
         switchLoop(GameLoopFactory.createOffline(lastWidth, lastHeight, lastHumanCount, lastAiCount, lastIaType, lastAlgo));
     }
 
+    /** Initializes an online game session based on the server's initialization message. */
     public static void launchOnlineGame(GameInitMessage msg) {
         if (instance == null) return;
         switchLoop(GameLoopFactory.createOnline(msg));
     }
 
     /**
-     * Affiche l'écran de fin de partie. Thread-safe (peut être appelé hors JavaFX).
-     * Arrête la boucle courante et navigue vers GameOver.fxml.
+     * Transitions from the Game state to the Game Over screen.
+     * <p>
+     * This method is thread-safe; it stops the active game engine and uses
+     * {@code Platform.runLater()} to safely load and display the FXML result screen.
+     *
+     * @param winnerPseudo  The nickname of the winner.
+     * @param isWinner      True if the local player is the winner.
+     * @param isMultiplayer True if the match was played online.
      */
     public static void showGameOver(String winnerPseudo, boolean isWinner, boolean isMultiplayer) {
         if (currentLoop != null) currentLoop.stop();
+
         AudioManager.getInstance().stopWin();
+
         Platform.runLater(() -> {
             try {
                 FXMLLoader loader = new FXMLLoader(App.class.getResource("/GameOver.fxml"));
                 Parent root = loader.load();
+
+                // Manually initialize the controller with data
                 GameOverController ctrl = loader.getController();
                 ctrl.init(winnerPseudo, isWinner, isMultiplayer);
+
                 scene.setRoot(root);
                 resizeStage(600, 420);
             } catch (IOException e) {
                 Logger.getInstance().error("Impossible de charger GameOver.fxml : " + e.getMessage());
             }
         });
+
         AudioManager.getInstance().pause();
     }
 
     // -----------------------------------------------------------------------
-    // Utilitaire interne
+    // Internal Loop Management
     // -----------------------------------------------------------------------
 
+    /**
+     * Safely shuts down the old game loop and begins the new one.
+     * This ensures that only one set of physics and rendering is active at any time.
+     */
     private static void switchLoop(GameLoop newLoop) {
-        if (currentLoop != null) currentLoop.stop();
-        AudioManager.getInstance().stopWin(); // coupe la victoire si on relance
+        if (currentLoop != null) {
+            currentLoop.stop();
+        }
+
+        AudioManager.getInstance().stopWin();
         currentLoop = newLoop;
         currentLoop.start();
     }

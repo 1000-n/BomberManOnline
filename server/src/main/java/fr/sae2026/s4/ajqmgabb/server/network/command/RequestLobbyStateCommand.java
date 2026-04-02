@@ -5,8 +5,12 @@ import fr.sae2026.s4.ajqmgabb.server.lobby.Lobby;
 import fr.sae2026.s4.ajqmgabb.server.network.ClientHandler;
 
 /**
- * Commande REQUEST_LOBBY_STATE : répond avec l'état courant du salon.
- * Permet au WaitingRoomController de se synchroniser après un retour de partie.
+ * Handles {@link fr.sae2026.s4.ajqmgabb.common.network.MessageType#REQUEST_LOBBY_STATE} messages.
+ * <p>
+ * Responds with a fresh {@link fr.sae2026.s4.ajqmgabb.common.network.LobbyUpdateMessage}.
+ * Intended for the client's {@code WaitingRoomController} to re-sync its ready-state
+ * display after returning from a match (the client may have missed lobby updates
+ * while it was rendering the game).
  */
 public class RequestLobbyStateCommand implements MessageCommand {
 

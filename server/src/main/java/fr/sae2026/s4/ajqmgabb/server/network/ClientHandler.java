@@ -8,9 +8,16 @@ import java.io.*;
 import java.net.Socket;
 
 /**
- * Thread dédié à un client connecté.
- * Lit les messages binaires en boucle et les dispatche via MessageRouter
- * (pattern Commande). Ferme la connexion dans le bloc finally.
+ * Dedicated I/O thread for a single connected client.
+ * <p>
+ * Reads binary messages in a tight loop and dispatches them to
+ * {@link MessageRouter} (Command pattern). The {@code finally} block in
+ * {@link #run()} guarantees the socket is closed even on unexpected errors,
+ * and calls {@link BombermanServer#removeClient} so the registry stays consistent.
+ * <p>
+ * {@link #send(Message)} is {@code synchronized} to prevent interleaved writes
+ * when multiple threads (game loop, other handlers via lobby broadcast) send
+ * to this client concurrently.
  */
 public class ClientHandler extends Thread {
 
@@ -23,11 +30,22 @@ public class ClientHandler extends Thread {
     private String pseudo  = "Inconnu";
     private String lobbyId;
 
+    /**
+     * @param socket the accepted client socket
+     * @param server reference to the owning server (used for lobby lookups and cleanup)
+     */
     public ClientHandler(Socket socket, BombermanServer server) {
         this.socket = socket;
         this.server = server;
     }
 
+    /**
+     * I/O loop: reads one binary {@link Message} at a time and routes it.
+     * <p>
+     * Streams are buffered to reduce system-call overhead. An {@link java.io.IOException}
+     * (including EOF when the client disconnects) exits the loop and cleanup happens
+     * in the {@code finally} block.
+     */
     @Override
     public void run() {
         try {
@@ -45,7 +63,13 @@ public class ClientHandler extends Thread {
         }
     }
 
-    /** Envoie un message au client. Thread-safe. */
+    /**
+     * Serialises and sends a message to this client.
+     * Synchronised to avoid write interleaving when the game loop and other
+     * handler threads broadcast to this client at the same time.
+     *
+     * @param message the message to send
+     */
     public synchronized void send(Message message) {
         try {
             message.send(out);
@@ -55,6 +79,10 @@ public class ClientHandler extends Thread {
         }
     }
 
+    /**
+     * Unregisters this handler from the server and closes all I/O resources.
+     * Idempotent: safe to call multiple times (stream/socket close is a no-op if already closed).
+     */
     private void closeConnection() {
         server.removeClient(this);
         try {
