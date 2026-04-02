@@ -13,6 +13,12 @@ import javafx.scene.media.MediaView;
 import java.io.IOException;
 import java.util.Optional;
 
+/**
+ * Controller for the main menu of the game.
+ * This class serves as the primary navigation hub, allowing the user to route to
+ * offline configurations, settings (key bindings), or initiate an online multiplayer session.
+ * It also handles the background video rendering for the main menu's aesthetic.
+ */
 public class MainMenuController {
 
     private static final String DEFAULT_ADDRESS = "localhost:5555";
@@ -21,33 +27,49 @@ public class MainMenuController {
 
     @FXML private MediaView videoView;
 
+    /**
+     * Initializes the Main Menu controller.
+     * This method is automatically called by JavaFX after the FXML is loaded.
+     * It binds the video player utility to the defined {@link MediaView} component,
+     * ensuring the background video plays seamlessly at the specified menu dimensions.
+     */
     @FXML
     public void initialize() {
         MenuVideoPlayer.attach(videoView, MENU_W, MENU_H);
     }
 
-    // -----------------------------------------------------------------------
-    // Navigation
-    // -----------------------------------------------------------------------
-
+    /**
+     * Navigates the user to the offline game configuration menu.
+     * * @throws IOException If the FXML file for the OfflineConfig scene cannot be loaded.
+     */
     @FXML
     private void goToOfflineConfig() throws IOException {
         App.setRoot("OfflineConfig");
     }
 
+    /**
+     * Navigates the user to the key bindings settings menu.
+     * * @throws IOException If the FXML file for the KeyBindings scene cannot be loaded.
+     */
     @FXML
     private void goToKeyBindings() throws IOException {
         App.setRoot("KeyBindings");
     }
 
-    // -----------------------------------------------------------------------
-    // Connexion en ligne
-    // -----------------------------------------------------------------------
-
     /**
-     * Demande le pseudo et l'adresse serveur, puis tente la connexion TCP.
-     * Ne navigue vers LobbyList que si la connexion réussit.
-     * Toute annulation ou erreur laisse l'utilisateur sur le MainMenu.
+     * Orchestrates the online connection process.
+     * This method performs several critical steps:
+     * 1. Prompts the user for a username (defaulting to the OS session name).
+     * 2. Prompts for the server's IP address and port.
+     * 3. Parses and validates the input format (host:port).
+     * 4. Spawns a background daemon thread to attempt the TCP connection. This prevents
+     * the JavaFX UI from freezing while waiting for a network timeout.
+     * 5. If successful, it safely transitions to the LobbyList scene using {@code Platform.runLater},
+     * and ONLY THEN sends the {@link ConnectMessage}. This exact order guarantees the
+     * LobbyListController is fully loaded and registered as a network observer before
+     * the server replies with the initial lobby list.
+     * * If the user cancels a prompt or the connection fails, appropriate error dialogs are
+     * shown and the user remains safely on the Main Menu.
      */
     @FXML
     private void goToOnlineLobbyList() {
@@ -80,8 +102,7 @@ public class MainMenuController {
         Thread t = new Thread(() -> {
             try {
                 NetworkManager.getInstance().connect(finalHost, finalPort);
-                // Naviguer d'abord (enregistre l'observateur LobbyListController),
-                // puis envoyer ConnectMessage pour recevoir LobbyListMessage proprement.
+
                 Platform.runLater(() -> {
                     try {
                         App.setRoot("LobbyList");
@@ -98,6 +119,7 @@ public class MainMenuController {
                         finalHost + ":" + finalPort + "\n" + e.getMessage()));
             }
         }, "connect-thread");
+
         t.setDaemon(true);
         t.start();
     }

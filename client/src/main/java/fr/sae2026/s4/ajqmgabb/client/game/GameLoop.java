@@ -3,27 +3,39 @@ package fr.sae2026.s4.ajqmgabb.client.game;
 import javafx.animation.AnimationTimer;
 
 /**
- * Template Method : structure commune des boucles de jeu offline et online.
- *
- * Cycle de vie :
- *   start() → buildScene() → setupInput() → AnimationTimer.start()
- *   stop()  → AnimationTimer.stop() → cleanup()
- *
- * Les sous-classes implémentent les étapes abstraites sans toucher
- * à l'enchaînement général.
+ * Abstract base class defining the core structure of the game loop using the
+ * <b>Template Method</b> design pattern.
+ * <p>
+ * This class establishes a strict, reusable lifecycle for both offline and online game modes:
+ * <ol>
+ * <li>{@code start()} &rarr; {@code buildScene()} &rarr; {@code setupInput()} &rarr; {@code AnimationTimer.start()}</li>
+ * <li>{@code stop()} &rarr; {@code AnimationTimer.stop()} &rarr; {@code cleanup()}</li>
+ * </ol>
+ * By declaring the skeletal methods ({@code start} and {@code stop}) as {@code final},
+ * it prevents subclasses from accidentally breaking the initialization/teardown sequence.
+ * Subclasses only need to implement the abstract hooks to provide their specific behaviors.
  */
 public abstract class GameLoop {
 
+    /** * The underlying JavaFX engine that calls the update method on every frame
+     * (ideally 60 times per second).
+     */
     private AnimationTimer timer;
+
+    /** * Shared flag accessible by subclasses to check if the game session has concluded.
+     */
     protected boolean gameOver = false;
 
-    // -----------------------------------------------------------------------
-    // API publique — final pour garantir l'ordre du cycle de vie
-    // -----------------------------------------------------------------------
-
+    /**
+     * Kicks off the game loop lifecycle.
+     * This method is marked {@code final} to guarantee that the scene is always built
+     * and inputs are always configured <i>before</i> the JavaFX {@link AnimationTimer}
+     * is instantiated and started.
+     */
     public final void start() {
         buildScene();
         setupInput();
+
         timer = new AnimationTimer() {
             @Override
             public void handle(long now) {
@@ -33,7 +45,12 @@ public abstract class GameLoop {
         timer.start();
     }
 
-    /** Arrête le timer et libère les ressources. Idempotent. */
+    /**
+     * Safely halts the game loop and releases resources.
+     * Marked {@code final} to ensure that the JavaFX timer is properly stopped
+     * and dereferenced before triggering the subclass-specific cleanup routine.
+     * This sequence is crucial for preventing memory leaks when switching scenes.
+     */
     public final void stop() {
         if (timer != null) {
             timer.stop();
@@ -42,19 +59,34 @@ public abstract class GameLoop {
         }
     }
 
-    // -----------------------------------------------------------------------
-    // Étapes du template — à implémenter par les sous-classes
-    // -----------------------------------------------------------------------
-
-    /** Construit la scène JavaFX (canvas, layout, audio). */
+    /**
+     * Hook method invoked during startup to initialize the visual components.
+     * Subclasses should use this to construct the JavaFX scene graph, add canvases,
+     * bind UI elements, and attach the game view to the main application window.
+     */
     protected abstract void buildScene();
 
-    /** Attache les listeners clavier et les observateurs réseau. */
+    /**
+     * Hook method invoked during startup to bind user controls.
+     * Subclasses should implement this to attach keyboard or mouse event listeners
+     * to the scene, mapping player actions to game commands.
+     */
     protected abstract void setupInput();
 
-    /** Appelé ~60×/s par l'AnimationTimer. */
+    /**
+     * The core rendering and logic update method called on every frame by the JavaFX engine.
+     * Subclasses must implement this to clear the canvas, update entity positions,
+     * resolve physics/collisions, and draw the current frame.
+     *
+     * @param now   The timestamp of the current frame given in nanoseconds.
+     * @param nowMs The timestamp of the current frame converted to milliseconds for convenience.
+     */
     protected abstract void onTick(long now, long nowMs);
 
-    /** Détache les listeners, libère les ressources (observateurs réseau, etc.). */
+    /**
+     * Hook method invoked during teardown.
+     * Subclasses must implement this to unregister event listeners, clear large collections,
+     * stop localized audio clips, and safely detach from network observers.
+     */
     protected abstract void cleanup();
 }

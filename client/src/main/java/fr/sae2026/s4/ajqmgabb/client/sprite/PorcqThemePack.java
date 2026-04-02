@@ -4,69 +4,88 @@ import fr.sae2026.s4.ajqmgabb.common.model.entity.Direction;
 import javafx.scene.image.Image;
 
 /**
- * Thème « Tour de France — Porcq Mode ».
- *
- * Assets issus de porcq-resources.png découpé en sous-images :
- *   sprites/output/porcq_mode/
- *     cyclists/{jaune|vert|blanc|pois}_{S|N|E0|E1|W0|W1}.png
- *     ground.png          ← asphalte gris avec lignes blanches
- *     wall_solid.png      ← barrière rouge/blanc (mur indestructible)
- *     wall_breakable.png  ← barrière chevrons rouge (mur cassable)
- *     bomb_{0..3}.png     ← tête de M. Porcq : sérieux → hilare (4 frames)
- *     explosion_0.png     ← explosion
- *
- * Mapping des personnages : charId % 4 → maillot
- *   0 = jaune | 1 = vert | 2 = blanc | 3 = pois
- *
- * Animation bombe (28 frames) : frame/7 → expression 0-3 (de grave à riant).
+ * The "Tour de France — Porcq Mode" visual theme implementation.
+ * <p>
+ * This theme replaces standard assets with cycling-themed visuals:
+ * <ul>
+ * <li><b>Players:</b> Cyclists with different jerseys (Yellow, Green, White, Polka Dot).</li>
+ * <li><b>Walls:</b> Race barriers (Solid red/white or directional chevrons).</li>
+ * <li><b>Ground:</b> Asphalt road textures.</li>
+ * <li><b>Bombs:</b> The character "M. Porcq", whose facial expression changes as the explosion nears.</li>
+ * </ul>
+ * <p>
+ * <b>Pedagogical Note - State-Based Animation:</b> This class demonstrates how to map a
+ * high-frequency animation (28 frames of a fuse) to a lower-frequency visual state (4 facial
+ * expressions) using integer division.
  */
 public class PorcqThemePack implements ThemePack {
 
+    /** The four distinct cycling jerseys assigned based on player IDs. */
     private static final String[] JERSEYS = {"jaune", "vert", "blanc", "pois"};
 
-    /** Loader ciblant sprites/output/porcq_mode/ */
+    /** Primary loader targeting the "porcq_mode" asset directory. */
     private final SpriteLoader porcq = new SpriteLoader("porcq_mode");
-    /** Loader de secours pour les éléments HUD partagés (cœurs, victoire). */
+
+    /** Fallback loader for shared HUD elements (hearts, victory screen) from the default theme. */
     private final SpriteLoader def   = new SpriteLoader();
 
     @Override public String id()    { return "porcq"; }
     @Override public String label() { return "Tour de France \uD83D\uDEB4"; }
 
+    /**
+     * Determines the jersey color for a character.
+     * Maps the character ID to the JERSEYS array using modulo to ensure a valid index.
+     *
+     * @param charId The unique ID of the player.
+     * @return The jersey color string (e.g., "jaune").
+     */
     private String jersey(int charId) {
         return JERSEYS[Math.abs(charId) % JERSEYS.length];
     }
 
     // -----------------------------------------------------------------------
-    // Décor
+    // Ground and Obstacles
     // -----------------------------------------------------------------------
 
     @Override
     public Image ground(int variant) {
+        // Reuses asphalt textures from the default ground set
         return def.load("ground/ground_06.png");
     }
 
     @Override
     public Image wallSolid(boolean border) {
-        return porcq.load("wall_solid.png");
+        return porcq.load("wall_solid.png"); // Red/white barrier
     }
 
     @Override
     public Image wallBreakable() {
-        return porcq.load("wall_breakable.png");
+        return porcq.load("wall_breakable.png"); // Chevron barrier
     }
 
     // -----------------------------------------------------------------------
-    // Bombe — tête de M. Porcq de plus en plus joyeuse (4 expressions)
+    // Bomb Logic — Mr. Porcq's Expressions
     // -----------------------------------------------------------------------
 
+    /**
+     * Retrieves the bomb sprite, which in this theme is Mr. Porcq's head.
+     * <p>
+     * <b>Implementation Detail:</b> The animation consists of 28 frames. By dividing
+     * the current {@code frame} by 7, we obtain 4 distinct indices (0, 1, 2, 3).
+     * As the fuse ticks down, Mr. Porcq transitions from a serious expression to a
+     * hilariously joyful one just before detonation.
+     *
+     * @param frame The current animation frame (0-27).
+     * @return The image corresponding to the current emotional state.
+     */
     @Override
     public Image bomb(int frame) {
-        int expr = Math.min(frame / 7, 3); // 28 frames → 4 expressions
+        int expr = Math.min(frame / 7, 3);
         return porcq.load("bomb_" + expr + ".png");
     }
 
     // -----------------------------------------------------------------------
-    // Explosion
+    // Explosions
     // -----------------------------------------------------------------------
 
     @Override
@@ -75,9 +94,12 @@ public class PorcqThemePack implements ThemePack {
     }
 
     // -----------------------------------------------------------------------
-    // Personnages — cyclistes
+    // Character Sprites (Cyclists)
     // -----------------------------------------------------------------------
 
+    /**
+     * Retrieves the cyclist sprite based on direction and jersey color.
+     */
     @Override
     public Image characterWalking(int charId, Direction dir, int frame) {
         String j = jersey(charId);
@@ -89,18 +111,20 @@ public class PorcqThemePack implements ThemePack {
         };
     }
 
+    /** Returns the static front-facing sprite for the death state. */
     @Override
     public Image characterDeath(int charId, int frame) {
         return porcq.load("cyclists/" + jersey(charId) + "_S.png");
     }
 
+    /** Returns the static front-facing sprite for the idle state. */
     @Override
     public Image characterIdle(int charId) {
         return porcq.load("cyclists/" + jersey(charId) + "_S.png");
     }
 
     // -----------------------------------------------------------------------
-    // HUD — partagé avec le thème classique
+    // Shared UI Elements
     // -----------------------------------------------------------------------
 
     @Override public Image heartFull()  { return def.getHeartFull();  }

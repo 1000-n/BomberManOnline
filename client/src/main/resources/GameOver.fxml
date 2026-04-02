@@ -11,26 +11,21 @@
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="fr.sae2026.s4.ajqmgabb.client.controllers.GameOverController">
 
-    <!-- Header -->
     <HBox styleClass="header-bar" alignment="CENTER_LEFT" prefHeight="44">
         <padding><Insets left="14"/></padding>
         <Label text="Fin de partie" styleClass="lbl-section"/>
     </HBox>
 
-    <!-- Contenu centré -->
     <VBox VBox.vgrow="ALWAYS" alignment="CENTER" spacing="14">
         <padding><Insets top="40" right="60" bottom="40" left="60"/></padding>
 
-        <!-- Titre : "Victoire !" ou "Défaite" — couleur injectée par le contrôleur -->
         <Label fx:id="titleLabel" styleClass="lbl-title" maxWidth="Infinity" alignment="CENTER"/>
 
-        <!-- Vainqueur -->
         <Label fx:id="winnerLabel" styleClass="lbl-subtitle" maxWidth="Infinity" alignment="CENTER"/>
 
         <Region prefHeight="16"/>
 
         <VBox alignment="CENTER" spacing="10">
-            <!-- Mode multijoueur -->
             <Button fx:id="rejoinLobbyBtn"
                     onAction="#rejoinLobby"
                     prefWidth="220" prefHeight="40"
@@ -43,7 +38,6 @@
                     styleClass="btn-info"
                     text="Liste des salons"/>
 
-            <!-- Mode solo -->
             <Button fx:id="relancerBtn"
                     onAction="#relancer"
                     prefWidth="220" prefHeight="40"

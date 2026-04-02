@@ -1,6 +1,8 @@
 package fr.sae2026.s4.ajqmgabb.server.lobby;
 
 import fr.sae2026.s4.ajqmgabb.common.network.LobbyListMessage;
+import fr.sae2026.s4.ajqmgabb.server.network.BombermanServer;
+import fr.sae2026.s4.ajqmgabb.server.network.ClientHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -155,13 +157,29 @@ class LobbyManagerTest {
     @Test
     void lobbyListMessageStatusFullWhenAtMaxPlayers() {
         Lobby lobby = manager.createLobby("Plein");
-        // Remplir via le compteur interne (pas de ClientHandler réel nécessaire)
-        // On vérifie simplement la logique : playerCount < maxPlayers → [EN ATTENTE]
-        // playerCount == maxPlayers → [PLEIN]
-        // Ce test documente le comportement attendu sans forcer de vrais joueurs.
+        // Ajouter MAX_PLAYERS stubs directement (accès package-private)
+        for (int i = 0; i < Lobby.MAX_PLAYERS; i++) {
+            lobby.players.add(new ClientHandler(null, null));
+        }
         LobbyListMessage msg = manager.buildLobbyListMessage();
-        String label = msg.getLobbies().get(0).name();
-        // Lobby vide → EN ATTENTE
-        assertFalse(label.contains("[PLEIN]"));
+        assertTrue(msg.getLobbies().get(0).name().contains("[PLEIN]"));
+    }
+
+    // -----------------------------------------------------------------------
+    // buildLobbyListMessage — [PARTIE EN COURS]
+    // -----------------------------------------------------------------------
+
+    @Test
+    void buildLobbyListMessageStatusInGameWhenInProgress() {
+        // BombermanServer(0) : sûr — aucun socket n'est ouvert dans le constructeur
+        BombermanServer serverStub = new BombermanServer(0);
+        LobbyManager mgr = new LobbyManager(serverStub);
+        Lobby lobby = mgr.createLobby("En cours");
+        // transitionTo est package-private et accessible depuis ce package
+        // InGameState.onEnter() appelle server.broadcastLobbyList() qui itère
+        // sur une liste de clients vide → sans danger
+        lobby.transitionTo(new InGameState(lobby));
+        LobbyListMessage msg = mgr.buildLobbyListMessage();
+        assertTrue(msg.getLobbies().get(0).name().contains("[PARTIE EN COURS]"));
     }
 }

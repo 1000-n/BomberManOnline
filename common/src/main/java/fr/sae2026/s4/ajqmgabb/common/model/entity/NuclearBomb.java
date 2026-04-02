@@ -8,41 +8,68 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * La dynamite nucléaire.
- *
- * Spawne automatiquement au centre exact de la map après 3 minutes de jeu.
- * Elle est déclenchée dès qu'un joueur marche dessus. Un compte à rebours
- * de {@value #COUNTDOWN_MS} ms démarre alors. À l'expiration, elle détruit
- * un cercle couvrant ~60 % de la surface de la map et tue tout joueur dans le rayon.
- *
- * Cycle de vie :
- *   tryActivate()  — appelé chaque tick ; déclenche si un joueur est dessus
- *   update()       — à appeler chaque tick ; retourne les cellules affectées
- *                    lors de l'explosion (null sinon)
+ * Represents a nuclear bomb — a powerful map-wide special weapon.
+ * <p>
+ * The bomb spawns near the center of the map and is triggered when a player
+ * steps on it. A countdown of {@value #COUNTDOWN_MS} ms then starts.
+ * Upon expiration, it destroys a circle covering approximately 40% of the map's
+ * surface and instantly kills any player within the blast radius.
+ * </p>
+ * <p>
+ * Lifecycle:
+ * <ul>
+ *   <li>{@link #tryActivate} — called each tick; starts the countdown if a player is on the cell.</li>
+ *   <li>{@link #update} — called each tick; returns the affected cells when the explosion occurs, {@code null} otherwise.</li>
+ * </ul>
+ * </p>
  */
 public class NuclearBomb {
 
-    /** Délai entre l'activation et l'explosion (ms). */
+    /** Delay in milliseconds between activation and explosion. */
     public static final long COUNTDOWN_MS = 5_000L;
 
+    /** X coordinate of the bomb on the map. */
     private final int x, y;
-    private long activatedAt = -1L;
-    private boolean exploded  = false;
 
+    /** Timestamp in milliseconds at which the bomb was activated, or {@code -1} if not yet activated. */
+    private long activatedAt = -1L;
+
+    /** Whether this bomb has already exploded. */
+    private boolean exploded = false;
+
+    /**
+     * Constructs a nuclear bomb at the given map coordinates.
+     *
+     * @param x the X coordinate
+     * @param y the Y coordinate
+     */
     public NuclearBomb(int x, int y) {
         this.x = x;
         this.y = y;
     }
 
-    /** Crée la bombe nucléaire centrée sur le labyrinthe. */
+    /**
+     * Factory method that creates a nuclear bomb centered on the maze.
+     *
+     * @param maze the current maze
+     * @return a new {@code NuclearBomb} positioned at the center of the maze
+     */
     public static NuclearBomb spawnAtCenter(Maze maze) {
         return new NuclearBomb(maze.getWidth() / 2, maze.getHeight() / 2);
     }
 
     /**
-     * Reconstruit un NuclearBomb côté client depuis un snapshot serveur.
-     * {@code countdownRemainingMs} est recalculé pour que
-     * {@link #getCountdownRemainingMs} retourne la valeur correcte.
+     * Reconstructs a {@code NuclearBomb} on the client side from a server-side snapshot.
+     * <p>
+     * {@code activatedAt} is back-calculated so that {@link #getCountdownRemainingMs}
+     * returns the correct remaining time based on the server's reported countdown.
+     * </p>
+     *
+     * @param x                    the X coordinate of the bomb
+     * @param y                    the Y coordinate of the bomb
+     * @param activated            whether the countdown has already started on the server
+     * @param countdownRemainingMs the remaining countdown time reported by the server, in milliseconds
+     * @return a client-side {@code NuclearBomb} instance synchronised with the server state
      */
     public static NuclearBomb fromServerState(int x, int y, boolean activated, long countdownRemainingMs) {
         NuclearBomb nb = new NuclearBomb(x, y);
@@ -54,12 +81,15 @@ public class NuclearBomb {
     }
 
     // -----------------------------------------------------------------------
-    // Logique
+    // Game logic
     // -----------------------------------------------------------------------
 
     /**
-     * Déclenche le compte à rebours si un joueur vivant se trouve sur la case.
-     * Sans effet si déjà activée ou explosée.
+     * Starts the countdown if a living player is standing on the bomb's cell.
+     * Has no effect if the bomb is already activated or has exploded.
+     *
+     * @param players the list of all players in the game
+     * @param nowMs   the current game time in milliseconds
      */
     public void tryActivate(List<Player> players, long nowMs) {
         if (activatedAt >= 0 || exploded) return;
@@ -72,8 +102,13 @@ public class NuclearBomb {
     }
 
     /**
-     * Met à jour l'état. Retourne la liste des cellules de l'explosion si
-     * elle vient de se produire, {@code null} sinon.
+     * Updates the bomb state each game tick.
+     * Triggers the explosion once the countdown has elapsed.
+     *
+     * @param nowMs   the current game time in milliseconds
+     * @param maze    the current maze layout
+     * @param players all players in the game
+     * @return the list of affected cell coordinates if the explosion just occurred, or {@code null} otherwise
      */
     public List<int[]> update(long nowMs, Maze maze, List<Player> players) {
         if (exploded || activatedAt < 0) return null;
@@ -82,10 +117,19 @@ public class NuclearBomb {
         return doExplode(maze, players);
     }
 
+    /**
+     * Executes the nuclear explosion: destroys destructible walls and kills all players
+     * within a circular blast zone covering approximately 40% of the map surface.
+     *
+     * @param maze    the current maze layout
+     * @param players all players in the game
+     * @return the list of cell coordinates affected by the blast
+     */
     private List<int[]> doExplode(Maze maze, List<Player> players) {
         int radius = computeRadius(maze.getWidth(), maze.getHeight());
         List<int[]> cells = new ArrayList<>();
 
+        // Collect all cells within the circular blast radius and destroy destructible walls
         for (int cx = 0; cx < maze.getWidth(); cx++) {
             for (int cy = 0; cy < maze.getHeight(); cy++) {
                 int dx = cx - x, dy = cy - y;
@@ -101,11 +145,12 @@ public class NuclearBomb {
             }
         }
 
+        // Instantly kill any living player caught in the blast radius
         for (Player p : players) {
             if (!p.isAlive()) continue;
             int dx = p.getX() - x, dy = p.getY() - y;
             if (dx * dx + dy * dy <= radius * radius) {
-                // Inflige 999 dégâts — contourne les iframes pour une mort garantie
+                // Set HP directly to 0 to bypass invincibility frames and guarantee death
                 p.setHp(0);
             }
         }
@@ -114,24 +159,48 @@ public class NuclearBomb {
     }
 
     /**
-     * Rayon (en cases) pour couvrir ≈60 % de la surface : π·r² = 0.6·W·H.
+     * Computes the blast radius in cells such that the circular area covers
+     * approximately 40% of the map surface: {@code π·r² ≈ 0.4·W·H}.
+     *
+     * @param w the width of the maze in cells
+     * @param h the height of the maze in cells
+     * @return the computed blast radius
      */
     private int computeRadius(int w, int h) {
         return (int) Math.round(Math.sqrt(0.6 * w * h / Math.PI));
     }
 
     // -----------------------------------------------------------------------
-    // Accesseurs
+    // Accessors
     // -----------------------------------------------------------------------
 
-    public boolean isActivated()  { return activatedAt >= 0; }
-    public boolean hasExploded()  { return exploded; }
-    public int     getX()         { return x; }
-    public int     getY()         { return y; }
+    /**
+     * @return {@code true} if the countdown has been triggered
+     */
+    public boolean isActivated() { return activatedAt >= 0; }
 
     /**
-     * Millisecondes restantes avant l'explosion. Retourne
-     * {@link #COUNTDOWN_MS} si pas encore activée, 0 après l'explosion.
+     * @return {@code true} if this bomb has already exploded
+     */
+    public boolean hasExploded() { return exploded; }
+
+    /**
+     * @return the X coordinate of the bomb
+     */
+    public int getX() { return x; }
+
+    /**
+     * @return the Y coordinate of the bomb
+     */
+    public int getY() { return y; }
+
+    /**
+     * Returns the remaining time before the explosion.
+     * Returns {@link #COUNTDOWN_MS} if the bomb has not yet been activated,
+     * and {@code 0} after it has exploded.
+     *
+     * @param nowMs the current game time in milliseconds
+     * @return the remaining countdown in milliseconds
      */
     public long getCountdownRemainingMs(long nowMs) {
         if (activatedAt < 0) return COUNTDOWN_MS;
