@@ -36,7 +36,7 @@ public class LobbyManager {
      */
     public Lobby createLobby(String name) {
         String id    = UUID.randomUUID().toString().substring(0, 8);
-        Lobby  lobby = new Lobby(id, name);
+        Lobby  lobby = new Lobby(id, name, server);
         lobbies.put(id, lobby);
         return lobby;
     }
@@ -99,7 +99,7 @@ public class LobbyManager {
         List<LobbyEntry> entries = new ArrayList<>();
         for (Lobby lobby : lobbies.values()) {
             String status;
-            if (lobby.getState() == LobbyState.IN_GAME) {
+            if (lobby.isInGame()) {
                 status = "[PARTIE EN COURS]";
             } else if (lobby.getPlayerCount() >= lobby.getMaxPlayers()) {
                 status = "[PLEIN]";

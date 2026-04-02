@@ -23,6 +23,12 @@ public class BombView extends Bomb {
     /** The total number of animation frames available for a ticking bomb (e.g., sprites B2_0 through B2_27). */
     private static final int BOMB_FRAMES = 28;
 
+    /**
+     * Only top-down explosion variants are used — side-view sheets (1,2,3,4,5,7) are excluded.
+     * Index into this array with {@code (raw % length)} to get a safe variant number.
+     */
+    private static final int[] SAFE_VARIANTS = {0, 6};
+
     /** An integer representing the color/theme variant of the explosion, derived from the owner's character ID. */
     private final int explosionVariant;
 
@@ -39,7 +45,7 @@ public class BombView extends Bomb {
      */
     public BombView(int x, int y, Player owner, int range, long nowMs, int explosionVariant) {
         super(x, y, owner, range, nowMs);
-        this.explosionVariant = explosionVariant % 8;
+        this.explosionVariant = SAFE_VARIANTS[Math.abs(explosionVariant) % SAFE_VARIANTS.length];
     }
 
     /**
