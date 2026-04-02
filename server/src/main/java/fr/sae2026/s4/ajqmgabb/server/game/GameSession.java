@@ -343,6 +343,18 @@ public class GameSession extends Thread {
     }
 
     /**
+     * Immediately sets a disconnected player's HP to 0 so the game loop treats them as dead.
+     *
+     * @param handler the handler of the disconnected client
+     */
+    public void killPlayer(ClientHandler handler) {
+        players.stream()
+                .filter(p -> p.getId() == handler.getClientId())
+                .findFirst()
+                .ifPresent(p -> p.setHp(0));
+    }
+
+    /**
      * Sends the {@link GameOverMessage}, resets the lobby to {@code WAITING},
      * and refreshes the lobby list for all clients in the main menu.
      * <p>
@@ -356,7 +368,7 @@ public class GameSession extends Thread {
         Logger.getInstance().info("Vainqueur : " + pseudo);
 
         // Reset the lobby to WAITING and notify all out-of-lobby clients
-        lobby.resetAfterGame();
+        lobby.onGameEnd();
         if (!clientById.isEmpty()) {
             clientById.values().iterator().next().getServer().broadcastLobbyList();
         }

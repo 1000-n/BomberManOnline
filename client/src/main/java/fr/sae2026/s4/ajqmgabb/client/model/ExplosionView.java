@@ -16,6 +16,13 @@ import fr.sae2026.s4.ajqmgabb.common.model.entity.Explosion;
 public class ExplosionView extends Explosion {
 
     private static final int TOTAL_FRAMES = 14;
+
+    /**
+     * Only top-down explosion sprite sheets — side-view variants (1,2,3,4,5,7)
+     * are excluded because they render horizontal fire that looks wrong from above.
+     */
+    private static final int[] SAFE_VARIANTS = {0, 6};
+
     private final int variant;
 
     /**
@@ -32,7 +39,7 @@ public class ExplosionView extends Explosion {
      */
     public ExplosionView(Explosion source, int variant) {
         super(source.getAffectedCells(), source.getCreatedAt(), source.getDurationMs());
-        this.variant = variant % 8;
+        this.variant = SAFE_VARIANTS[Math.abs(variant) % SAFE_VARIANTS.length];
     }
 
     /**
