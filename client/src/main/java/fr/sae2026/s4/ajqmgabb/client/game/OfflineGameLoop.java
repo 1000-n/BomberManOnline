@@ -59,10 +59,9 @@ public class OfflineGameLoop extends GameLoop {
     private final InputHandler        input      = new InputHandler();
 
     private NuclearBomb nuclearBomb;
-    private long lastAiTickNs      = 0;
-
-    /** Timestamp tracker for power-up spawns. 0 indicates the system hasn't initialized the first delay yet. */
-    private long lastPowerUpSpawnMs = 0;
+    private long lastAiTickNs       = 0;
+    private long lastPowerUpSpawnMs = 0; // 0 = premier spawn dès le premier tick éligible
+    private long gameStartMs        = 0; // set on the first tick
 
     /**
      * Constructs the offline game loop with all necessary entities pre-initialized.
@@ -103,7 +102,6 @@ public class OfflineGameLoop extends GameLoop {
         App.resizeStage(renderer.canvasWidth(), renderer.canvasHeight() + 44);
         App.getMainStage().setTitle("Bomberman — Flèches : déplacer | Espace : bombe");
         AudioManager.getInstance().play();
-        spawnNuclearBomb();
         // Note: Standard power-ups are not spawned here; they spawn progressively in onTick().
     }
 
@@ -150,16 +148,6 @@ public class OfflineGameLoop extends GameLoop {
     @Override
     protected void cleanup() {
         input.detach(App.getScene());
-    }
-
-    /**
-     * Rolls a 30% random chance to spawn the special Nuclear Bomb at the center of the maze.
-     * If the roll fails, the reference remains null, which is safely handled by the renderer and update logic.
-     */
-    private void spawnNuclearBomb() {
-        if (new Random().nextDouble() < 0.30) {
-            nuclearBomb = NuclearBomb.spawnAtCenter(maze);
-        }
     }
 
     /**
@@ -339,6 +327,11 @@ public class OfflineGameLoop extends GameLoop {
      * Handles the specific activation trigger and massive detonation of the Nuclear Bomb.
      */
     private void updateNuclearBomb(long nowMs) {
+        if (gameStartMs == 0) gameStartMs = nowMs;
+        // Spawn the nuclear bomb at exactly 3 minutes, always at map centre
+        if (nuclearBomb == null && nowMs - gameStartMs >= 180_000L) {
+            nuclearBomb = NuclearBomb.spawnAtCenter(maze);
+        }
         if (nuclearBomb == null || nuclearBomb.hasExploded()) return;
 
         boolean wasActivated = nuclearBomb.isActivated();

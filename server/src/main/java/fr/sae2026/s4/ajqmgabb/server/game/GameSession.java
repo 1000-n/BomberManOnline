@@ -64,6 +64,7 @@ public class GameSession extends Thread {
 
     private int  bombIdCounter = 0;
     private long frameNumber   = 0;
+    private long gameStartMs   = 0; // set at the very first tick
 
     private final UdpGameBroadcaster udpBroadcaster; // nullable — null = pas d'UDP
 
@@ -269,21 +270,71 @@ public class GameSession extends Thread {
         for (Player p : players) p.update(nowMs);
     }
 
-    /**
-     * Updates all active bombs and handles explosions.
-     * <p>
-     * Algorithm:
-     * <ol>
-     *   <li>For each bomb, call {@link Bomb#update} which returns a non-null
-     *       {@link Explosion} only when the fuse expires on this tick.</li>
-     *   <li>When an explosion fires: record it, broadcast the event,
-     *       check for newly killed players, and mark the bomb for removal.</li>
-     *   <li>Remove all exploded bombs in a single batch at the end to avoid
-     *       ConcurrentModificationException while iterating.</li>
-     * </ol>
-     *
-     * @param nowMs current wall-clock time
-     */
+    private void updatePowerUps(long nowMs) {
+        for (PowerUp pu : powerUps) {
+            if (pu.isCollected()) continue;
+            for (Player p : players) pu.tryCollect(p, nowMs);
+        }
+        powerUps.removeIf(PowerUp::isCollected);
+
+        if (lastPowerUpSpawnMs == 0) {
+            lastPowerUpSpawnMs = nowMs + POWERUP_FIRST_SPAWN_DELAY_MS - POWERUP_SPAWN_INTERVAL_MS;
+            return;
+        }
+        if (nowMs - lastPowerUpSpawnMs >= POWERUP_SPAWN_INTERVAL_MS) {
+            trySpawnOnePowerUp();
+            lastPowerUpSpawnMs = nowMs;
+        }
+    }
+
+    private void trySpawnOnePowerUp() {
+        int maxActive = Math.max(1, Math.min(3, (maze.getWidth() * maze.getHeight()) / 100))
+                        * PowerUpType.values().length;
+        if (powerUps.size() >= maxActive) return;
+        List<int[]> candidates = collectFreeCells();
+        if (candidates.isEmpty()) return;
+        int[] pos = candidates.get(RNG.nextInt(candidates.size()));
+        PowerUpType type = PowerUpType.values()[RNG.nextInt(PowerUpType.values().length)];
+        powerUps.add(new PowerUp(pos[0], pos[1], type));
+    }
+
+    private void updateNuclearBomb(long nowMs) {
+        if (gameStartMs == 0) gameStartMs = nowMs;
+        // Spawn the nuclear bomb at exactly 3 minutes, always at map centre
+        if (nuclearBomb == null && nowMs - gameStartMs >= 180_000L) {
+            nuclearBomb = NuclearBomb.spawnAtCenter(maze);
+        }
+        if (nuclearBomb == null || nuclearBomb.hasExploded()) return;
+        nuclearBomb.tryActivate(players, nowMs);
+        List<int[]> cells = nuclearBomb.update(nowMs, maze, players);
+        if (cells != null) {
+            int[] flat = new int[cells.size() * 2];
+            for (int i = 0; i < cells.size(); i++) {
+                flat[i * 2]     = cells.get(i)[0];
+                flat[i * 2 + 1] = cells.get(i)[1];
+            }
+            lobby.broadcast(new NuclearExplodeMessage(flat));
+            notifyNewDeaths();
+        }
+    }
+
+    private List<int[]> collectFreeCells() {
+        List<int[]> cells = new ArrayList<>();
+        for (int x = 1; x < maze.getWidth() - 1; x++) {
+            for (int y = 1; y < maze.getHeight() - 1; y++) {
+                if (maze.getCell(x, y).getType() != CellType.FLOOR) continue;
+                final int fx = x, fy = y;
+                boolean occupied = players.stream()
+                    .anyMatch(p -> p.isAlive() && p.getX() == fx && p.getY() == fy);
+                if (occupied) continue;
+                occupied = powerUps.stream()
+                    .anyMatch(pu -> !pu.isCollected() && pu.getX() == fx && pu.getY() == fy);
+                if (!occupied) cells.add(new int[]{fx, fy});
+            }
+        }
+        return cells;
+    }
+
     private void updateBombs(long nowMs) {
         List<Bomb> exploded = new ArrayList<>();
         for (Bomb bomb : activeBombs) {
