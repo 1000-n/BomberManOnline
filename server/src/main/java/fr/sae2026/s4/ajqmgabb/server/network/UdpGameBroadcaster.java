@@ -39,6 +39,11 @@ public class UdpGameBroadcaster {
     // Cycle de vie
     // -----------------------------------------------------------------------
 
+    /**
+     * Opens the UDP socket and starts the registration listener thread.
+     * If the socket cannot be opened (port in use, permission denied, etc.)
+     * the error is logged and broadcasting is silently disabled for this session.
+     */
     public void start() {
         try {
             socket = new DatagramSocket(udpPort);
@@ -48,11 +53,15 @@ public class UdpGameBroadcaster {
             return;
         }
 
+        // Daemon thread: automatically terminated when the JVM shuts down
         Thread t = new Thread(this::listenForRegistrations, "udp-registrar");
         t.setDaemon(true);
         t.start();
     }
 
+    /**
+     * Closes the UDP socket, which also unblocks the {@link #listenForRegistrations()} loop.
+     */
     public void stop() {
         if (socket != null && !socket.isClosed()) {
             socket.close();
@@ -83,6 +92,18 @@ public class UdpGameBroadcaster {
     // Thread d'enregistrement
     // -----------------------------------------------------------------------
 
+    /**
+     * Blocking loop that waits for 4-byte registration datagrams from clients.
+     * <p>
+     * Registration protocol: when a match starts, each client sends a UDP datagram
+     * containing its 4-byte integer client ID. The server maps that ID to the
+     * source {@link InetSocketAddress} so it knows where to send future position packets.
+     * <p>
+     * The loop exits naturally when {@link #stop()} closes the socket, causing
+     * {@code socket.receive()} to throw an {@link java.io.IOException}.
+     * The {@code if (!socket.isClosed())} guard prevents logging a spurious error
+     * on intentional shutdown.
+     */
     private void listenForRegistrations() {
         byte[]         buf    = new byte[4];
         DatagramPacket packet = new DatagramPacket(buf, buf.length);
@@ -92,6 +113,7 @@ public class UdpGameBroadcaster {
                 int clientId = UdpPositionPacket.deserializeRegistration(packet.getData());
                 InetSocketAddress addr = new InetSocketAddress(
                         packet.getAddress(), packet.getPort());
+                // ConcurrentHashMap: safe to update from this thread while broadcast() reads it
                 clientAddresses.put(clientId, addr);
                 Logger.getInstance().info(
                         "UDP enregistré — clientId=" + clientId + " @ " + addr);

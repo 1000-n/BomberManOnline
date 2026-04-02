@@ -10,11 +10,12 @@ import javafx.scene.input.KeyEvent;
 import java.io.IOException;
 
 /**
- * Contrôleur de l'écran de configuration des touches.
- *
- * Cliquer sur un bouton de binding le met en mode "écoute" :
- * la prochaine touche pressée (hors ESCAPE) devient le nouveau binding.
- * ESCAPE annule la capture sans modifier le binding courant.
+ * Controller responsible for the key bindings configuration screen.
+ * This class implements a state-based listener to remap game controls.
+ * When a user clicks a binding button, the controller enters a "listening" state.
+ * The very next key pressed by the user (except ESCAPE) is captured and assigned
+ * as the new binding for that specific action. Pressing ESCAPE aborts the capture
+ * process without altering the existing binding.
  */
 public class KeyBindingsController {
 
@@ -25,28 +26,41 @@ public class KeyBindingsController {
     @FXML private Button btnBomb;
     @FXML private Button btnChat;
 
-    /** Bouton en cours de reconfiguration, null si aucun. */
+    /** * Keeps track of the button currently waiting for a key press.
+     * If null, the controller is in its idle state.
+     */
     private Button listeningBtn;
 
-    /** Action associée au bouton en écoute. */
+    /** The specific game action associated with the button currently in listening mode. */
     private Action listeningAction;
 
+    /** Internal enumeration to easily map UI buttons to their logical game actions. */
     private enum Action { UP, DOWN, LEFT, RIGHT, BOMB, CHAT }
 
+    /**
+     * Initializes the JavaFX controller.
+     * This method is automatically invoked after the FXML is loaded. It immediately
+     * refreshes the button labels to reflect the current configuration stored in
+     * the {@link KeyBindings} singleton.
+     * Note: Global key capturing is handled by the root node of the FXML via the
+     * {@code onKeyPressed} event, not directly on the buttons.
+     */
     @FXML
     public void initialize() {
         refreshLabels();
-        // Capture globale des touches sur la scène — attachée après initialisation
-        // via setOnKeyPressed sur le nœud racine (voir onKeyPressed ci-dessous)
     }
 
     // -----------------------------------------------------------------------
-    // Capture clavier
+    // Keyboard Capture
     // -----------------------------------------------------------------------
 
     /**
-     * Appelé par onKeyPressed sur le VBox racine du FXML.
-     * Intercepte la touche si un binding est en cours de reconfiguration.
+     * Global key press handler attached to the root VBox in the FXML.
+     * This method intercepts user keystrokes. If the controller is currently in
+     * "listening" mode, it captures the pressed key, updates the binding registry,
+     * and stops the event from propagating further using {@code event.consume()}.
+     *
+     * @param event The keyboard event dispatched by JavaFX.
      */
     @FXML
     private void onKeyPressed(KeyEvent event) {
@@ -55,13 +69,11 @@ public class KeyBindingsController {
         KeyCode key = event.getCode();
 
         if (key == KeyCode.ESCAPE) {
-            // Annulation — restaure le label d'origine
             cancelListening();
             event.consume();
             return;
         }
 
-        // Appliquer le nouveau binding
         KeyBindings kb = KeyBindings.getInstance();
         switch (listeningAction) {
             case UP    -> kb.setUp(key);
@@ -77,10 +89,6 @@ public class KeyBindingsController {
         event.consume();
     }
 
-    // -----------------------------------------------------------------------
-    // Handlers boutons de binding
-    // -----------------------------------------------------------------------
-
     @FXML private void startListenUp()    { startListening(btnUp,    Action.UP);    }
     @FXML private void startListenDown()  { startListening(btnDown,  Action.DOWN);  }
     @FXML private void startListenLeft()  { startListening(btnLeft,  Action.LEFT);  }
@@ -88,6 +96,11 @@ public class KeyBindingsController {
     @FXML private void startListenBomb()  { startListening(btnBomb,  Action.BOMB);  }
     @FXML private void startListenChat()  { startListening(btnChat,  Action.CHAT);  }
 
+    /**
+     * Resets all key bindings to their hardcoded default values.
+     * It also cancels any active listening state and immediately refreshes
+     * the UI to show the default keys.
+     */
     @FXML
     private void resetDefaults() {
         KeyBindings.getInstance().resetToDefaults();
@@ -95,44 +108,66 @@ public class KeyBindingsController {
         refreshLabels();
     }
 
+    /**
+     * Navigates the user back to the main menu.
+     * Safely cancels any pending key capture before transitioning the scene.
+     *
+     * @throws IOException If the FXML file for the Main Menu cannot be loaded.
+     */
     @FXML
     private void goBack() throws IOException {
         cancelListening();
         App.setRoot("MainMenu");
     }
 
-    // -----------------------------------------------------------------------
-    // Logique interne
-    // -----------------------------------------------------------------------
-
+    /**
+     * Initiates the key capture process for a specific button and action.
+     * It changes the button's appearance to indicate it is waiting for input
+     * and shifts the application focus to the parent layout so that the global
+     * {@code onKeyPressed} handler can successfully intercept the next keystroke.
+     *
+     * @param btn    The UI button that was clicked.
+     * @param action The logical game action to be remapped.
+     */
     private void startListening(Button btn, Action action) {
-        // Si on re-clique sur le bouton déjà en écoute → annulation
         if (listeningBtn == btn) {
             cancelListening();
             return;
         }
-        // Annuler l'écoute précédente si nécessaire
+
         if (listeningBtn != null) cancelListening();
 
         listeningBtn    = btn;
         listeningAction = action;
         btn.setText("Appuyez sur une touche…");
         btn.setStyle("-fx-background-color: #f0c040; -fx-text-fill: #333;");
-        // Donner le focus au nœud racine pour recevoir les events clavier
+
         btn.getParent().requestFocus();
     }
 
+    /**
+     * Silently clears the listening state and resets the highlighted button's styling.
+     */
     private void stopListening() {
         if (listeningBtn != null) listeningBtn.setStyle("");
         listeningBtn    = null;
         listeningAction = null;
     }
 
+    /**
+     * Actively cancels the listening state and forces the UI labels to revert
+     * to their actual stored values, effectively discarding any pending changes.
+     */
     private void cancelListening() {
         stopListening();
         refreshLabels();
     }
 
+    /**
+     * Synchronizes the text of all UI buttons with the current configuration
+     * stored in the {@link KeyBindings} singleton. It uses {@link #keyName(KeyCode)}
+     * to ensure the displayed text is user-friendly.
+     */
     private void refreshLabels() {
         KeyBindings kb = KeyBindings.getInstance();
         btnUp.setText(keyName(kb.getUp()));
@@ -141,12 +176,19 @@ public class KeyBindingsController {
         btnRight.setText(keyName(kb.getRight()));
         btnBomb.setText(keyName(kb.getBomb()));
         btnChat.setText(keyName(kb.getChat()));
+
         for (Button b : new Button[]{btnUp, btnDown, btnLeft, btnRight, btnBomb, btnChat}) {
             b.setStyle("");
         }
     }
 
-    /** Retourne un nom lisible pour un KeyCode (ex: SPACE → "Espace"). */
+    /**
+     * Converts a JavaFX {@link KeyCode} into a human-readable, localized string.
+     * This provides a much cleaner interface (e.g., displaying arrows instead of "UP").
+     *
+     * @param code The KeyCode to translate.
+     * @return A user-friendly string representation of the key.
+     */
     private static String keyName(KeyCode code) {
         return switch (code) {
             case SPACE  -> "Espace";

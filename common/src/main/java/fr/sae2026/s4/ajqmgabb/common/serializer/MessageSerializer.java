@@ -9,25 +9,44 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 
 /**
- * Serialiseur/désérialiseur binaire des messages réseau.
- *
- * Format d'un message sur le flux :
- *   [1 octet : type] [champs selon le type]
- *
- * Type 1 — PlayerInitDTO
+ * Binary serializer and deserializer for network messages.
+ * <p>
+ * Using a binary format rather than plain text (JSON/XML) reduces payload size
+ * and makes the protocol harder to reverse-engineer without knowledge of the class structure.
+ * </p>
+ * <p>
+ * Wire format for each message:
+ * <pre>
+ *   [1 byte : type] [fields depending on type]
+ * </pre>
+ * Type 1 — {@link PlayerInitDTO}:
+ * <pre>
  *   [int id] [UTF pseudo] [int skinId] [double x] [double y] [int health]
- *
- * Type 2 — PlayerUpdateDTO
+ * </pre>
+ * Type 2 — {@link PlayerUpdateDTO}:
+ * <pre>
  *   [int id] [double x] [double y]
+ * </pre>
+ * </p>
  */
 public class MessageSerializer {
 
+    /** Non-instantiable utility class. */
     private MessageSerializer() {}
 
     // ------------------------------------------------------------------ //
-    //  Sérialisation                                                       //
+    //  Serialization                                                       //
     // ------------------------------------------------------------------ //
 
+    /**
+     * Serializes a {@link NetworkMessage} to the given output stream in binary format.
+     * The first byte written is the message type, followed by the message's fields
+     * in the order defined by the wire format above.
+     *
+     * @param message the message to serialize
+     * @param out     the output stream to write to
+     * @throws IOException if an I/O error occurs or the message type is unknown
+     */
     public static void serialize(NetworkMessage message, DataOutputStream out) throws IOException {
         out.writeByte(message.getType());
 
@@ -47,36 +66,45 @@ public class MessageSerializer {
                 out.writeDouble(dto.getX());
                 out.writeDouble(dto.getY());
             }
-            default -> throw new IOException("Type de message inconnu : " + message.getType());
+            default -> throw new IOException("Unknown message type: " + message.getType());
         }
 
         out.flush();
     }
 
     // ------------------------------------------------------------------ //
-    //  Désérialisation                                                     //
+    //  Deserialization                                                     //
     // ------------------------------------------------------------------ //
 
+    /**
+     * Reads and deserializes a {@link NetworkMessage} from the given input stream.
+     * The first byte read is the message type, which determines how the remaining
+     * bytes are interpreted.
+     *
+     * @param in the input stream to read from
+     * @return the deserialized {@link NetworkMessage}
+     * @throws IOException if an I/O error occurs or the message type is unknown
+     */
     public static NetworkMessage deserialize(DataInputStream in) throws IOException {
         int type = in.readUnsignedByte();
 
         return switch (type) {
             case 1 -> {
-                int id          = in.readInt();
-                String pseudo   = in.readUTF();
-                int skinId      = in.readInt();
-                double x        = in.readDouble();
-                double y        = in.readDouble();
-                int health      = in.readInt();
+                int id        = in.readInt();
+                String pseudo = in.readUTF();
+                int skinId    = in.readInt();
+                double x      = in.readDouble();
+                double y      = in.readDouble();
+                int health    = in.readInt();
                 yield new PlayerInitDTO(id, pseudo, skinId, x, y, health);
             }
             case 2 -> {
-                int id    = in.readInt();
-                double x  = in.readDouble();
-                double y  = in.readDouble();
+                int id   = in.readInt();
+                double x = in.readDouble();
+                double y = in.readDouble();
                 yield new PlayerUpdateDTO(id, x, y);
             }
-            default -> throw new IOException("Type de message inconnu : " + type);
+            default -> throw new IOException("Unknown message type: " + type);
         };
     }
 }

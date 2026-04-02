@@ -1,0 +1,96 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+    "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+    "https://checkstyle.org/dtds/configuration_1_3.dtd">
+
+<!--
+    Regles Checkstyle pour le projet SAE4 Bomberman.
+    Objectif : detecter les violations de conventions sans bloquer le build
+    (failsOnError=false dans le pom.xml parent).
+
+    Rapport genere dans : target/checkstyle-result.xml
+    Rapport HTML         : mvn site puis target/site/checkstyle.html
+-->
+<module name="Checker">
+
+    <property name="charset"  value="UTF-8"/>
+    <property name="severity" value="warning"/>
+
+    <!-- Longueur maximale d une ligne -->
+    <module name="LineLength">
+        <property name="max" value="120"/>
+        <property name="ignorePattern" value="^ *\* *[^ ]+$"/>
+    </module>
+
+    <!-- Pas de tabulations (utiliser des espaces) -->
+    <module name="FileTabCharacter">
+        <property name="eachLine" value="true"/>
+    </module>
+
+    <module name="TreeWalker">
+
+        <!-- Conventions de nommage (CLAUDE.md §5) -->
+
+        <!-- Packages : tout en minuscules -->
+        <module name="PackageName">
+            <property name="format" value="^[a-z]+(\.[a-z][a-z0-9]*)*$"/>
+        </module>
+
+        <!-- Classes et interfaces : PascalCase -->
+        <module name="TypeName"/>
+
+        <!-- Methodes : camelCase -->
+        <module name="MethodName"/>
+
+        <!-- Parametres et variables locales : camelCase -->
+        <module name="ParameterName"/>
+        <module name="LocalVariableName"/>
+
+        <!-- Champs d instance et statiques : camelCase -->
+        <module name="MemberName"/>
+        <module name="StaticVariableName"/>
+
+        <!-- Constantes (static final) : UPPER_SNAKE_CASE -->
+        <module name="ConstantName"/>
+
+        <!-- Imports -->
+
+        <!-- Interdit les import foo.* non-statiques (import static OK = JUnit) -->
+        <module name="AvoidStarImport">
+            <property name="allowStaticMemberImports" value="true"/>
+        </module>
+
+        <!-- Imports non utilises -->
+        <module name="UnusedImports"/>
+
+        <!-- Qualite du code -->
+
+        <!-- Pas de bloc catch vide sans commentaire explicatif -->
+        <module name="EmptyCatchBlock">
+            <property name="exceptionVariableName" value="expected|ignore"/>
+        </module>
+
+        <!-- Pas de blocs vides sans commentaire -->
+        <module name="EmptyBlock">
+            <property name="option" value="text"/>
+        </module>
+
+        <!-- Toujours des accolades sur les blocs if/else/for/while -->
+        <module name="NeedBraces"/>
+
+        <!-- Pas de double point-virgule -->
+        <module name="EmptyStatement"/>
+
+        <!-- Longueur maximale d une methode : 80 lignes -->
+        <module name="MethodLength">
+            <property name="max" value="80"/>
+        </module>
+
+        <!-- switch sans default -->
+        <module name="MissingSwitchDefault"/>
+
+        <!-- Pas d egalite avec litteral String via == -->
+        <module name="StringLiteralEquality"/>
+
+    </module>
+</module>

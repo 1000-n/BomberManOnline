@@ -23,31 +23,29 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Boucle de jeu hors ligne (contre IA).
- *
- * Responsabilités :
- *  - Traitement des inputs joueur humain (avec speed boost)
- *  - Tick IA (même cooldown que le joueur humain)
- *  - Physique bombes / explosions / réactions en chaîne
- *  - Power-ups (botte, cœur, étoile)
- *  - Bombe nucléaire centrale
- *  - Kill reward : bombe bonus si on tue un adversaire
- *  - Détection fin de partie (victoire / défaite)
- *  - Rendu via GameRenderer
+ * Concrete implementation of the GameLoop for local, single-player offline matches against AI.
+ * <p>
+ * Unlike the online mode where the server dictates everything, this class acts as both the
+ * client renderer AND the authoritative server. It is fully responsible for all game logic:
+ * <ul>
+ * <li>Polling human inputs and enforcing movement cooldowns.</li>
+ * <li>Calculating AI decision-making ticks.</li>
+ * <li>Resolving entity physics (bomb timers, explosions, and chain reactions).</li>
+ * <li>Managing the progressive, dynamic spawning and collection of Power-Ups.</li>
+ * <li>Handling the Nuclear Bomb event.</li>
+ * <li>Detecting win/loss conditions and triggering the appropriate UI sequences.</li>
+ * </ul>
  */
 public class OfflineGameLoop extends GameLoop {
 
-    private static final long AI_TICK_COOLDOWN_NS = 150_000_000L; // 150 ms
+    /** Cooldown timer to prevent the AI from making decisions too quickly (150 milliseconds). */
+    private static final long AI_TICK_COOLDOWN_NS = 150_000_000L;
 
-    /**
-     * Nombre de power-ups de chaque type en fonction de la surface du labyrinthe.
-     * Formule : max(1, min(3, surface / 100))
-     * Exemples : 13×13 → 1, 15×15 → 2, 21×21 → 4 → plafonné à 3
-     */
-    private int powerupCountEach() {
-        int area = maze.getWidth() * maze.getHeight();
-        return Math.max(1, Math.min(3, area / 100));
-    }
+    /** Interval between two consecutive power-up spawns (15 seconds). */
+    private static final long POWERUP_SPAWN_INTERVAL_MS = 15_000L;
+
+    /** Initial delay before the very first power-up spawns on the map (10 seconds). */
+    private static final long POWERUP_FIRST_SPAWN_DELAY_MS = 10_000L;
 
     private final Maze                maze;
     private final PlayerView          humanPlayer;
@@ -61,14 +59,19 @@ public class OfflineGameLoop extends GameLoop {
     private final InputHandler        input      = new InputHandler();
 
     private NuclearBomb nuclearBomb;
-    private long lastAiTickNs      = 0;
+    private long lastAiTickNs       = 0;
     private long lastPowerUpSpawnMs = 0; // 0 = premier spawn dès le premier tick éligible
+    private long gameStartMs        = 0; // set on the first tick
 
-    /** Intervalle entre deux spawns (ms). Fixe : 15 s. */
-    private static final long POWERUP_SPAWN_INTERVAL_MS = 15_000L;
-    /** Délai avant le tout premier spawn (ms). */
-    private static final long POWERUP_FIRST_SPAWN_DELAY_MS = 10_000L;
-
+    /**
+     * Constructs the offline game loop with all necessary entities pre-initialized.
+     *
+     * @param maze        The procedurally generated maze structure.
+     * @param humanPlayer The local player's character.
+     * @param allPlayers  A combined list of both human and AI players for collision checks.
+     * @param aiPlayers   The list of AI controllers that need to be ticked.
+     * @param tileSize    The dynamically calculated pixel size for the grid.
+     */
     OfflineGameLoop(Maze maze, PlayerView humanPlayer,
                     List<Player> allPlayers, List<AIPlayer> aiPlayers, int tileSize) {
         this.maze        = maze;
@@ -79,9 +82,19 @@ public class OfflineGameLoop extends GameLoop {
         this.canvas      = new Canvas(renderer.canvasWidth(), renderer.canvasHeight());
     }
 
-    // -----------------------------------------------------------------------
-    // Template Method — étapes
-    // -----------------------------------------------------------------------
+    /**
+     * Dynamically calculates the maximum number of each type of power-up that can exist
+     * simultaneously, scaling based on the total surface area of the maze.
+     * <p>
+     * Formula: {@code max(1, min(3, area / 100))}
+     * Examples: 13x13 map -> 1 max, 15x15 map -> 2 max, 21x21 map -> 4 (capped at 3).
+     *
+     * @return The maximum allowed instances per power-up type.
+     */
+    private int powerupCountEach() {
+        int area = maze.getWidth() * maze.getHeight();
+        return Math.max(1, Math.min(3, area / 100));
+    }
 
     @Override
     protected void buildScene() {
@@ -89,8 +102,7 @@ public class OfflineGameLoop extends GameLoop {
         App.resizeStage(renderer.canvasWidth(), renderer.canvasHeight() + 44);
         App.getMainStage().setTitle("Bomberman — Flèches : déplacer | Espace : bombe");
         AudioManager.getInstance().play();
-        spawnNuclearBomb();
-        // les power-ups spawneront progressivement dans onTick
+        // Note: Standard power-ups are not spawned here; they spawn progressively in onTick().
     }
 
     @Override
@@ -98,28 +110,37 @@ public class OfflineGameLoop extends GameLoop {
         input.attach(App.getScene());
     }
 
+    /**
+     * The core heartbeat of the offline game, executed by the JavaFX AnimationTimer.
+     * Processes inputs, updates all entities, handles physical interactions, and renders the frame.
+     */
     @Override
     protected void onTick(long now, long nowMs) {
         if (!gameOver) {
-            // Sync speed mode avec l'état actuel du joueur
+            // Synchronize the input handler's cooldown with the player's active speed boost status
             input.setSpeedMode(humanPlayer.isSpeedBoosted());
 
             processHumanInput(now, nowMs);
             processAiTick(now, nowMs);
         }
+
+        // Entity physics and logic updates
         updatePlayers(nowMs);
         updateBombs(nowMs);
         updatePowerUps(nowMs);
         updateNuclearBomb(nowMs);
+
+        // Purge explosions that have exceeded their duration
         explosions.removeIf(exp -> !exp.isActive(nowMs));
 
-        // Détecter un dégât reçu par le joueur humain cette frame
+        // Trigger visual feedback if the human took damage this exact frame
         if (humanPlayer.wasDamagedThisTick()) {
             renderer.triggerDamageFlash(nowMs);
         }
 
+        // Push the calculated state to the graphics context
         renderer.render(canvas.getGraphicsContext2D(), maze, allPlayers,
-                        bombs, explosions, powerUps, nuclearBomb, nowMs);
+                bombs, explosions, powerUps, nuclearBomb, nowMs);
 
         if (!gameOver) checkGameOver();
     }
@@ -129,26 +150,15 @@ public class OfflineGameLoop extends GameLoop {
         input.detach(App.getScene());
     }
 
-    // -----------------------------------------------------------------------
-    // Initialisation power-ups & bombe nucléaire
-    // -----------------------------------------------------------------------
-
-    private void spawnNuclearBomb() {
-        if (new Random().nextDouble() < 0.30) {
-            nuclearBomb = NuclearBomb.spawnAtCenter(maze);
-        }
-        // sinon nuclearBomb reste null — le renderer et updateNuclearBomb gèrent null
-    }
-
-
-    // -----------------------------------------------------------------------
-    // Logique de tick
-    // -----------------------------------------------------------------------
-
+    /**
+     * Polls the keyboard inputs to move the human player or drop a bomb.
+     */
     private void processHumanInput(long now, long nowMs) {
         if (!humanPlayer.isAlive()) return;
+
         Direction dir = input.pollMove(now);
         if (dir != null) humanPlayer.move(dir, maze, new ArrayList<>(bombs), allPlayers);
+
         if (input.pollBomb(now)) {
             BombView b = humanPlayer.placeBomb(nowMs);
             if (b != null) {
@@ -158,13 +168,21 @@ public class OfflineGameLoop extends GameLoop {
         }
     }
 
+    /**
+     * Evaluates the decision-making algorithms for all AI opponents.
+     * Uses the AI tick cooldown to prevent the AI from making superhuman, micro-second decisions.
+     */
     private void processAiTick(long now, long nowMs) {
         if (aiPlayers.isEmpty() || now - lastAiTickNs <= AI_TICK_COOLDOWN_NS) return;
         lastAiTickNs = now;
+
+        // Package the current world state to pass to the AI strategies
         List<Bomb> bombsForAI = new ArrayList<>(bombs);
         GameState state = new GameState(maze, allPlayers, bombsForAI);
+
         for (AIPlayer ai : aiPlayers) {
             if (!ai.getPlayer().isAlive()) continue;
+
             switch (ai.act(state)) {
                 case MOVE_UP    -> ai.getPlayer().move(Direction.UP,    maze, bombsForAI, allPlayers);
                 case MOVE_DOWN  -> ai.getPlayer().move(Direction.DOWN,  maze, bombsForAI, allPlayers);
@@ -186,44 +204,63 @@ public class OfflineGameLoop extends GameLoop {
         for (Player p : allPlayers) p.update(nowMs);
     }
 
+    /**
+     * Processes bomb detonation timers and handles complex chain reactions.
+     * If an explosion's radius touches an unexploded bomb, that bomb detonates immediately.
+     * A while loop is used because detonating a second bomb might trigger a third, and so on.
+     */
     private void updateBombs(long nowMs) {
         List<ExplosionView> nouvelles = new ArrayList<>();
+
+        // Phase 1: Normal detonations based on time
         for (BombView b : bombs) {
             ExplosionView exp = b.update(nowMs, maze, allPlayers);
             if (exp != null) nouvelles.add(exp);
         }
-        // Réactions en chaîne
+
+        // Phase 2: Chain Reactions
         boolean chain = true;
         while (chain) {
             chain = false;
             for (BombView b : bombs) {
-                if (b.hasExploded()) continue;
+                if (b.hasExploded()) continue; // Skip already processed bombs
+
                 for (ExplosionView exp : nouvelles) {
+                    // Check if an explosion overlaps with this bomb's coordinates
                     if (exp.containsCell(b.getX(), b.getY())) {
                         ExplosionView triggered = b.triggerChain(nowMs, maze, allPlayers);
-                        if (triggered != null) { nouvelles.add(triggered); chain = true; }
+                        if (triggered != null) {
+                            nouvelles.add(triggered);
+                            chain = true; // Loop again to see if THIS new explosion triggers anything else
+                        }
                         break;
                     }
                 }
             }
         }
+
         explosions.addAll(nouvelles);
         bombs.removeIf(BombView::hasExploded);
     }
 
+    /**
+     * Handles the collection of existing power-ups and governs the time-based spawning of new ones.
+     */
     private void updatePowerUps(long nowMs) {
-        // Collecte
+        // Step 1: Collision detection for collection
         for (PowerUp pu : powerUps) {
             for (Player p : allPlayers) {
                 pu.tryCollect(p, nowMs);
             }
         }
-        // Spawn progressif
+
+        // Step 2: Progressive spawning logic
         if (lastPowerUpSpawnMs == 0) {
-            // initialisation au premier tick : décale le premier spawn
+            // Setup the initial delay on the very first tick
             lastPowerUpSpawnMs = nowMs + POWERUP_FIRST_SPAWN_DELAY_MS - POWERUP_SPAWN_INTERVAL_MS;
             return;
         }
+
         if (nowMs - lastPowerUpSpawnMs >= POWERUP_SPAWN_INTERVAL_MS) {
             trySpawnOnePowerUp();
             lastPowerUpSpawnMs = nowMs;
@@ -231,8 +268,8 @@ public class OfflineGameLoop extends GameLoop {
     }
 
     /**
-     * Tente de spawner un power-up sur une case libre.
-     * Plafonné à powerupCountEach() × nb types items actifs simultanément.
+     * Attempts to drop a random power-up on an empty floor cell.
+     * Execution is blocked if the maximum cap for active power-ups has been reached.
      */
     private void trySpawnOnePowerUp() {
         long active = powerUps.stream().filter(p -> !p.isCollected()).count();
@@ -245,56 +282,85 @@ public class OfflineGameLoop extends GameLoop {
         Random rng = new Random();
         int[] pos  = candidates.get(rng.nextInt(candidates.size()));
         PowerUpType type = PowerUpType.values()[rng.nextInt(PowerUpType.values().length)];
+
         powerUps.add(new PowerUp(pos[0], pos[1], type));
     }
 
-    /** Cases libres : sol, sans joueur, sans power-up actif, sans bombe nucléaire. */
+    /**
+     * Scans the maze to compile a list of fully unoccupied floor cells.
+     * Guarantees that items won't spawn inside walls, on top of players, on existing items, or on the nuke.
+     *
+     * @return A list of valid [x, y] coordinate pairs.
+     */
     private List<int[]> collectFreeCells() {
         List<int[]> cells = new ArrayList<>();
         for (int x = 1; x < maze.getWidth() - 1; x++) {
             for (int y = 1; y < maze.getHeight() - 1; y++) {
                 Cell c = maze.getCell(x, y);
                 if (c.getType() != CellType.FLOOR) continue;
-                // Pas de joueur dessus
+
                 boolean occupied = false;
+
+                // Check against players
                 for (Player p : allPlayers) {
                     if (p.isAlive() && p.getX() == x && p.getY() == y) { occupied = true; break; }
                 }
                 if (occupied) continue;
-                // Pas de power-up actif dessus
+
+                // Check against existing power-ups
                 for (PowerUp pu : powerUps) {
                     if (!pu.isCollected() && pu.getX() == x && pu.getY() == y) { occupied = true; break; }
                 }
                 if (occupied) continue;
-                // Pas la bombe nucléaire
+
+                // Check against the nuclear bomb
                 if (nuclearBomb != null && !nuclearBomb.hasExploded()
                         && nuclearBomb.getX() == x && nuclearBomb.getY() == y) continue;
+
                 cells.add(new int[]{x, y});
             }
         }
         return cells;
     }
 
+    /**
+     * Handles the specific activation trigger and massive detonation of the Nuclear Bomb.
+     */
     private void updateNuclearBomb(long nowMs) {
+        if (gameStartMs == 0) gameStartMs = nowMs;
+        // Spawn the nuclear bomb at exactly 3 minutes, always at map centre
+        if (nuclearBomb == null && nowMs - gameStartMs >= 180_000L) {
+            nuclearBomb = NuclearBomb.spawnAtCenter(maze);
+        }
         if (nuclearBomb == null || nuclearBomb.hasExploded()) return;
+
         boolean wasActivated = nuclearBomb.isActivated();
         nuclearBomb.tryActivate(allPlayers, nowMs);
-        // Sirène au moment où quelqu'un marche dessus (une seule fois)
+
+        // Play the alarm sound the exact moment a player steps on it
         if (!wasActivated && nuclearBomb.isActivated()) {
             AudioManager.getInstance().playNuclearAlarm();
         }
+
         List<int[]> cells = nuclearBomb.update(nowMs, maze, allPlayers);
         if (cells != null) {
-            // Arrêter la sirène, jouer BigBoom, créer l'explosion visuelle
+            // Stop the siren, play the boom, and spawn the giant red explosion view
             AudioManager.getInstance().stopNuclearAlarmAndPlayBigBoom();
             Explosion baseExp = new Explosion(cells, nowMs, 2_500L);
-            explosions.add(new ExplosionView(baseExp, 3)); // variant 3 = rouge/orange
+            explosions.add(new ExplosionView(baseExp, 3)); // Variant 3 = red/orange sprite
         }
     }
 
+    /**
+     * Evaluates whether the game has reached a terminal state (Win or Loss).
+     * If the human player dies, it's an instant loss. If the human is the last one standing,
+     * it initiates a 15-second victory celebration phase before showing the Game Over screen.
+     */
     private void checkGameOver() {
         boolean humanDead = !humanPlayer.isAlive();
         long alive = allPlayers.stream().filter(Player::isAlive).count();
+
+        // Game continues if the human is alive and there are still enemies
         if (!humanDead && alive > 1) return;
 
         gameOver = true;
@@ -302,12 +368,15 @@ public class OfflineGameLoop extends GameLoop {
         boolean isWinner = winner != null && winner.getId() == humanPlayer.getId();
 
         if (isWinner) {
+            // Victory State: Trigger the celebration flag, play music, and wait 15 seconds
             renderer.setWon(true);
             AudioManager.getInstance().playWin();
+
             PauseTransition delay = new PauseTransition(Duration.seconds(15));
             delay.setOnFinished(e -> App.showGameOver("", true, false));
             delay.play();
         } else {
+            // Defeat State: Immediately stop the loop and show the game over screen
             stop();
             String pseudo = winner == null ? "" : "IA #" + winner.getId();
             App.showGameOver(pseudo, false, false);

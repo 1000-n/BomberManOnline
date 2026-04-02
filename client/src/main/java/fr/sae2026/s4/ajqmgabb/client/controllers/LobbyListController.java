@@ -20,36 +20,55 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Contrôleur de la liste des salons.
- *
- * La connexion TCP et l'envoi du ConnectMessage sont gérés en amont
- * par {@link MainMenuController} — ce contrôleur n'affiche plus de dialogs.
- * Il se contente d'écouter les messages réseau et d'afficher la liste.
+ * Controller responsible for displaying the list of available multiplayer lobbies.
+ * * Note: The initial TCP connection and the dispatch of the ConnectMessage are handled
+ * prior to this scene by the {@link MainMenuController}. This controller focuses
+ * strictly on listening to network updates regarding available rooms, rendering them,
+ * and allowing the user to either join an existing room or navigate to the creation screen.
  */
 public class LobbyListController implements NetworkObserver {
 
     @FXML private ListView<String> lobbyListView;
+
+    /**
+     * A mapping between the display string shown in the UI and the actual hidden Lobby ID.
+     * This is necessary because the JavaFX ListView only stores the display text, but the
+     * server requires the exact UUID to identify which lobby the user wants to join.
+     */
     private final Map<String, String> lobbyIdMap = new HashMap<>();
 
+    /**
+     * Initializes the JavaFX controller after the FXML has been loaded.
+     * It registers this controller as an active listener for incoming network messages
+     * and sets up a mouse event listener to detect when a user double-clicks on a lobby.
+     */
     @FXML
     public void initialize() {
         NetworkManager.getInstance().addObserver(this);
         lobbyListView.setOnMouseClicked(this::handleLobbySelection);
     }
 
-    // -----------------------------------------------------------------------
-    // NetworkObserver
-    // -----------------------------------------------------------------------
-
+    /**
+     * Handles incoming network messages from the server.
+     * Because network listening happens on a background thread, all UI modifications
+     * are strictly wrapped inside {@code Platform.runLater} to ensure JavaFX thread safety.
+     * * - {@link LobbyListMessage}: Clears and rebuilds the lobby list and the ID map based on the fresh server data.
+     * - {@link LobbyUpdateMessage}: Indicates that the server accepted the join request. It unregisters
+     * this controller, passes the initial data to the Waiting Room, and switches the scene.
+     *
+     * @param message The network message received from the server.
+     */
     @Override
     public void onMessage(Message message) {
         if (message instanceof LobbyListMessage msg) {
             Platform.runLater(() -> {
                 lobbyListView.getItems().clear();
                 lobbyIdMap.clear();
+
                 for (LobbyEntry salon : msg.getLobbies()) {
                     String affichage = String.format("%s   %d / %d",
                             salon.name(), salon.playerCount(), salon.maxPlayers());
+
                     lobbyListView.getItems().add(affichage);
                     lobbyIdMap.put(affichage, salon.id());
                 }
@@ -67,10 +86,12 @@ public class LobbyListController implements NetworkObserver {
         }
     }
 
-    // -----------------------------------------------------------------------
-    // Handlers boutons
-    // -----------------------------------------------------------------------
 
+    /**
+     * Navigates the user to the lobby creation screen.
+     * It safely unregisters the network observer to prevent memory leaks or message
+     * processing overlaps before changing the active scene.
+     */
     @FXML
     private void goToCreateLobby() {
         try {
@@ -81,12 +102,26 @@ public class LobbyListController implements NetworkObserver {
         }
     }
 
+    /**
+     * Returns the user to the main menu.
+     * Disconnects the observer so this controller stops receiving background network updates.
+     *
+     * @throws IOException If the Main Menu FXML file cannot be loaded.
+     */
     @FXML
     private void goBack() throws IOException {
         NetworkManager.getInstance().removeObserver(this);
         App.setRoot("MainMenu");
     }
 
+    /**
+     * Handles mouse click events on the lobby list view.
+     * If the user double-clicks an item, this method retrieves the display text,
+     * uses the {@code lobbyIdMap} to find the corresponding hidden server ID,
+     * and dispatches a {@link JoinLobbyMessage} to the server to attempt a connection.
+     *
+     * @param event The mouse event triggered by clicking on the ListView.
+     */
     private void handleLobbySelection(MouseEvent event) {
         if (event.getClickCount() == 2) {
             String selected = lobbyListView.getSelectionModel().getSelectedItem();
