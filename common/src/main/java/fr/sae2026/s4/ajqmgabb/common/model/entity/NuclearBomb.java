@@ -119,7 +119,7 @@ public class NuclearBomb {
 
     /**
      * Executes the nuclear explosion: destroys destructible walls and kills all players
-     * within a circular blast zone covering approximately 40% of the map surface.
+     * within a circular blast zone covering approximately 60% of the map surface.
      *
      * @param maze    the current maze layout
      * @param players all players in the game
@@ -160,7 +160,7 @@ public class NuclearBomb {
 
     /**
      * Computes the blast radius in cells such that the circular area covers
-     * approximately 40% of the map surface: {@code π·r² ≈ 0.4·W·H}.
+     * approximately 60% of the map surface: {@code π·r² ≈ 0.6·W·H}.
      *
      * @param w the width of the maze in cells
      * @param h the height of the maze in cells

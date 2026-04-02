@@ -63,9 +63,6 @@ public class OfflineGameLoop extends GameLoop {
     private long lastPowerUpSpawnMs = 0; // 0 = premier spawn dès le premier tick éligible
     private long gameStartMs        = 0; // set on the first tick
 
-    /** Timestamp tracker for power-up spawns. 0 indicates the system hasn't initialized the first delay yet. */
-    private long lastPowerUpSpawnMs = 0;
-
     /**
      * Constructs the offline game loop with all necessary entities pre-initialized.
      *
@@ -105,7 +102,6 @@ public class OfflineGameLoop extends GameLoop {
         App.resizeStage(renderer.canvasWidth(), renderer.canvasHeight() + 44);
         App.getMainStage().setTitle("Bomberman — Flèches : déplacer | Espace : bombe");
         AudioManager.getInstance().play();
-        spawnNuclearBomb();
         // Note: Standard power-ups are not spawned here; they spawn progressively in onTick().
     }
 
@@ -152,14 +148,6 @@ public class OfflineGameLoop extends GameLoop {
     @Override
     protected void cleanup() {
         input.detach(App.getScene());
-    }
-
-    /**
-     * Rolls a 30% random chance to spawn the special Nuclear Bomb at the center of the maze.
-     * If the roll fails, the reference remains null, which is safely handled by the renderer and update logic.
-     */
-    private void spawnNuclearBomb() {
-        // Nuclear bomb now spawns automatically after 3 minutes — nothing to do at init
     }
 
     /**
