@@ -167,7 +167,7 @@ public class NuclearBomb {
      * @return the computed blast radius
      */
     private int computeRadius(int w, int h) {
-        return (int) Math.round(Math.sqrt(0.4 * w * h / Math.PI));
+        return (int) Math.round(Math.sqrt(0.6 * w * h / Math.PI));
     }
 
     // -----------------------------------------------------------------------
