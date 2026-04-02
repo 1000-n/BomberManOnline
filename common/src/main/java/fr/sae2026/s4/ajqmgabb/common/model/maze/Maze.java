@@ -64,7 +64,7 @@ public class Maze {
      * @return {@code true} if the cell is on the maze border
      */
     private boolean isBorder(int x, int y) {
-        return (x == 0 || y == 0 || x == width - 1 || y == width - 1);
+        return (x == 0 || y == 0 || x == width - 1 || y == height - 1);
     }
 
     /**
